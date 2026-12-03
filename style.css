@@ -1160,3 +1160,37 @@ body.using-pad .bld:focus { transform: translate(-50%, -50%) scale(1.08); }
   font-weight: 700; font-size: 14px; padding: 8px 16px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 .closed-en { margin: 28px auto 0; max-width: 460px; text-align: left; font-size: .95rem; line-height: 1.55; color: #e0e7ff;
   background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 14px; padding: 12px 16px; }
+
+/* ---------- היכל חנוכה: שמי לילה, חנוכייה דולקת ונגיעות זהב ---------- */
+.chanukah-hero { position: relative; overflow: hidden; background: radial-gradient(120% 90% at 50% 15%, #2a3f8f 0%, #16215a 55%, #0b1235 100%); box-shadow: 0 5px 0 rgba(0,0,0,.25), 0 0 0 3px #f5c542 inset; padding-top: 10px; }
+.chanukah-hero h1 { color: #ffe9a8; text-shadow: 0 0 18px rgba(255,200,80,.55), 0 2px 0 rgba(0,0,0,.3); position: relative; }
+.chanukah-hero p { position: relative; }
+.chanukah-sky i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff8d6; opacity: .7; animation: chStar 2.4s ease-in-out infinite alternate; }
+@keyframes chStar { from { opacity: .15; transform: scale(.7); } to { opacity: .95; transform: scale(1.2); } }
+.chanukah-floats span { position: absolute; font-size: 1.5rem; opacity: .85; animation: chFloat 5s ease-in-out infinite; }
+.chanukah-floats span:nth-child(1) { right: 6%; top: 18%; }
+.chanukah-floats span:nth-child(2) { left: 7%; top: 26%; animation-delay: 1.2s; }
+.chanukah-floats span:nth-child(3) { right: 16%; top: 4%; animation-delay: 2.1s; font-size: 1.1rem; }
+.chanukah-floats span:nth-child(4) { left: 16%; top: 6%; animation-delay: 3s; font-size: 1.1rem; }
+.chanukah-hero .station-stars .dim { color: rgba(255,233,168,.3); }
+@keyframes chFloat { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-10px) rotate(6deg); } }
+.menorah { display: block; width: min(320px, 86%); height: auto; margin: 0 auto -4px; position: relative; filter: drop-shadow(0 0 14px rgba(255,190,60,.35)); }
+.mn-arm { fill: none; stroke: #f5c542; stroke-width: 7; stroke-linecap: round; }
+.mn-stem, .mn-base, .mn-cup { fill: #f5c542; }
+.mn-base { fill: #d9a520; }
+.mn-candle { fill: #fdf6e3; stroke: #e8dcc0; stroke-width: 1; }
+.mn-wick { stroke: #3b2f1e; stroke-width: 2; }
+.mn-fire { fill: #ffb703; }
+.mn-glow { fill: rgba(255,200,80,.35); }
+.mn-flame { transform-box: fill-box; transform-origin: 50% 100%; opacity: 0; animation: chLight .5s ease-out forwards, chFlicker 1.6s ease-in-out infinite alternate; }
+@keyframes chLight { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: scale(1); } }
+@keyframes chFlicker { 0% { filter: brightness(1); } 50% { filter: brightness(1.25); } 100% { filter: brightness(.9) hue-rotate(-8deg); } }
+.chanukah-tonight { position: relative; display: inline-block; margin: 8px 0 2px; padding: 6px 14px; border-radius: 999px; background: rgba(255,214,102,.18); border: 1px solid rgba(255,214,102,.55); color: #ffe9a8; font-weight: 700; }
+.chanukah-hero ~ .level-card { border: 2px solid #f5c542; box-shadow: 0 4px 0 #d9a520; }
+.chanukah-hero ~ .guide .guide-face { box-shadow: 0 0 0 3px #f5c542; }
+.bld[data-b="modiin"] .bld-icon { animation: chMapGlow 1.8s ease-in-out infinite alternate; }
+@keyframes chMapGlow { from { filter: drop-shadow(0 0 2px #ffd166); } to { filter: drop-shadow(0 0 10px #ffb703); } }
+@media (prefers-reduced-motion: reduce) {
+  .chanukah-sky i, .chanukah-floats span, .bld[data-b="modiin"] .bld-icon { animation: none; }
+  .mn-flame { animation: none; opacity: 1; }
+}

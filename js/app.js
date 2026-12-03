@@ -1659,6 +1659,69 @@
     return r === 1 ? 3 : r >= .75 ? 2 : r >= .5 ? 1 : 0;
   }
 
+  // ---------- היכל חנוכה: חנוכייה דולקת לפי הלילה של היום ----------
+  // היום הראשון של חנוכה (כ"ה בכסלו) הקרוב, לפי הלוח העברי של הדפדפן. הנר הראשון דולק בערב שלפניו.
+  function chanukahStart(now) {
+    let fmt;
+    try { fmt = new Intl.DateTimeFormat("en-u-ca-hebrew", { day: "numeric", month: "long" }); } catch (e) { return null; }
+    const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+    for (let k = -9; k < 400; k++) {
+      const d = new Date(day0); d.setDate(d.getDate() + k);
+      const parts = fmt.formatToParts(d);
+      const day = Number((parts.find(x => x.type === "day") || {}).value);
+      const month = (parts.find(x => x.type === "month") || {}).value || "";
+      if (day === 25 && /^Kislev/.test(month)) return d;
+    }
+    return null;
+  }
+  // n = כמה נרות מדליקים הערב (1-8), או 0 כשלא חנוכה. days = עוד כמה ימים לנר הראשון.
+  function chanukahTonight(now) {
+    const start = chanukahStart(now || new Date());
+    if (!start) return { n: 0, days: -1 };
+    const firstEve = new Date(start); firstEve.setDate(firstEve.getDate() - 1);
+    const today = new Date((now || new Date()).getFullYear(), (now || new Date()).getMonth(), (now || new Date()).getDate(), 12);
+    const diff = Math.round((today - firstEve) / 864e5);
+    if (diff >= 0 && diff < 8) return { n: diff + 1, days: 0 };
+    return { n: 0, days: diff < 0 ? -diff : -1, firstEve };
+  }
+  // חנוכייה: שמונה נרות בשורה ישרה והשמש גבוה באמצע. הנר הראשון הכי ימני, וכל ערב מוסיפים משמאלו
+  // ומדליקים קודם את הנוסף ואחר כך פונים ימינה (שו"ע או"ח תרעו, ה). לכן האנימציה מדליקה משמאל לימין.
+  function menorahSVG(lit) {
+    const xs = [30, 60, 90, 120, 200, 230, 260, 290]; // משמאל לימין במסך
+    const candle = (x, top, on, delay) => `
+      <rect x="${x - 6}" y="${top}" width="12" height="${118 - top}" rx="3" class="mn-candle"/>
+      ${on ? `<g class="mn-flame" style="animation-delay:${delay}s"><ellipse cx="${x}" cy="${top - 11}" rx="7" ry="13" class="mn-glow"/><path d="M${x} ${top - 22} C ${x + 7} ${top - 12}, ${x + 6} ${top - 2}, ${x} ${top - 1} C ${x - 6} ${top - 2}, ${x - 7} ${top - 12}, ${x} ${top - 22} Z" class="mn-fire"/></g>` : `<line x1="${x}" y1="${top}" x2="${x}" y2="${top - 6}" class="mn-wick"/>`}`;
+    const litIdx = xs.map((_, i) => i >= 8 - lit); // הנרות הימניים דולקים
+    const firstLit = 8 - lit;
+    return `<svg class="menorah" viewBox="0 0 320 190" aria-hidden="true">
+      <path d="M30 118 Q30 160 160 160 Q290 160 290 118 M60 118 Q60 150 160 150 Q260 150 260 118 M90 118 Q90 140 160 140 Q230 140 230 118 M120 118 Q120 130 160 130 Q200 130 200 118" class="mn-arm"/>
+      <rect x="152" y="80" width="16" height="92" rx="4" class="mn-stem"/>
+      <path d="M118 186 L202 186 L186 170 L134 170 Z" class="mn-base"/>
+      ${xs.map((x, i) => `<rect x="${x - 11}" y="114" width="22" height="7" rx="3" class="mn-cup"/>`).join("")}
+      <rect x="149" y="76" width="22" height="7" rx="3" class="mn-cup"/>
+      ${candle(160, 40, true, 0)}
+      ${xs.map((x, i) => candle(x, 70, litIdx[i], .5 + (i - firstLit) * .35)).join("")}
+    </svg>`;
+  }
+  function chanukahHero(place, st) {
+    const t = chanukahTonight(new Date());
+    const NIGHTS = ["", "הנר הראשון", "שני נרות", "שלושה נרות", "ארבעה נרות", "חמישה נרות", "שישה נרות", "שבעה נרות", "שמונה נרות"];
+    const line = t.n ? `🕯️ הערב מדליקים ${NIGHTS[t.n]}, ועוד השמש`
+      : t.days === 1 ? "⏳ מחר בערב מדליקים את הנר הראשון!"
+      : t.days > 0 ? `⏳ עוד ${t.days} ימים לחנוכה: הנר הראשון ב${t.firstEve.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "numeric" })} בערב`
+      : "חנוכה שמח! נס גדול היה פה";
+    return `
+      <div class="place-hero chanukah-hero">
+        <div class="chanukah-sky" aria-hidden="true">${Array.from({ length: 18 }, (_, i) => `<i style="left:${(i * 37) % 100}%;top:${(i * 53) % 70}%;animation-delay:${(i % 6) * .4}s"></i>`).join("")}</div>
+        <div class="chanukah-floats" aria-hidden="true"><span>🍩</span><span>🪙</span><span>🫒</span><span>🍩</span></div>
+        ${menorahSVG(t.n || 8)}
+        <h1>${place.name}</h1>
+        <p>${place.desc}</p>
+        <div class="chanukah-tonight">${line}</div>
+        <div class="station-stars big-stars">${"★".repeat(st)}<span class="dim">${"★".repeat(3 - st)}</span></div>
+      </div>`;
+  }
+
   // ---------- תחנה בשכונת החומש ----------
   async function viewPlace(placeId) {
     const place = placeById(placeId);
@@ -1679,12 +1742,12 @@
     const prevLevel = l => { for (let k = l - 1; k >= 1; k--) if (pools[k].length) return k; return 0; };
     const st = player.stars[placeId] || 0;
     app.innerHTML = `
-      <div class="place-hero" style="--c:${place.color}">
+      ${place.chanukah ? chanukahHero(place, st) : `<div class="place-hero" style="--c:${place.color}">
         <div class="place-icon">${place.icon}</div>
         <h1>${place.name}</h1>
         <p>${place.desc}</p>
         <div class="station-stars big-stars">${"★".repeat(st)}<span class="dim">${"★".repeat(3 - st)}</span></div>
-      </div>
+      </div>`}
       ${guideBubble(placeGuide(place), esc(place.guide.hello))}
       ${levels.length ? levels.map(l => {
         const ls = levelStars(placeId, l), prev = prevLevel(l), open = prev === 0 || levelStars(placeId, prev) >= 1;
@@ -2853,6 +2916,7 @@
     { name: "🔤 השלמת הפסוק", test: p => p.id === "verse-hall" },
     { name: "🗝️ היכל הארמית", test: p => p.id === "aramaic-hall" },
     { name: "🇺🇸 היכלות חב\"ד בקראון הייטס", test: p => p.chabad },
+    { name: "🕎 היכל חנוכה", test: p => p.chanukah },
   ];
   const isParashaPlace = id => !!id && id.startsWith("parasha-");
   // אפשרויות הפרשה בתוך חומש אחד
@@ -3253,6 +3317,7 @@
       const kollel = place.startsWith("kollel-");
       const verse = place === "verse-hall", aram = place === "aramaic-hall";
       if (aram) return quiz("ר", "היכל הארמית", "content/aramaic.js", `${pname(place)} · ${LEVEL_NAMES[l]}`, q);
+      if (place === "chanukah-hall") return quiz("חנ", "היכל חנוכה", "content/chanukah.js", `${pname(place)} · ${LEVEL_NAMES[l]}`, q);
       if (place === "rebbe-hall" || place === "tanya-hall") return quiz("ח", "היכלות חב\"ד", "content/chabad.js", `${pname(place)} · ${LEVEL_NAMES[l]}`, q);
       quiz(kollel ? "כ" : verse ? "ה" : "ש", kollel ? "כוללי הרבנים" : verse ? "השלמת הפסוק" : "שאלות התחנות", verse ? "content/verses.js" : kollel ? "content/kollels.js" : "content/levels.js", `${pname(place)} · ${LEVEL_NAMES[l]}`, q);
     })));

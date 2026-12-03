@@ -183,5 +183,10 @@
     free: true, bank: true, chabad: true, home: "#/town/crown-heights",
     guide: { name: "אילי", emoji: "🦌", hello: "\"כי קרוב אליך הדבר מאד, בפיך ובלבבך לעשותו\". אני אילי, וכאן לומדים תניא ותורת האדמו\"ר הזקן, רבי שניאור זלמן מלאדי." } });
 
+  // מודיעין, העיר של מתתיהו ובניו: היכל חנוכה (השאלות ב-content/chanukah.js)
+  PLACES.push({ id: "chanukah-hall", name: "היכל חנוכה", icon: "🕎", color: "#1e3a8a", desc: "נס פך השמן, מעשה החשמונאים והלכות הדלקת הנרות",
+    free: true, bank: true, chanukah: true, home: "#/",
+    guide: { name: "ארי", emoji: "🦁", hello: "שלום! אני ארי, ואתם במודיעין, העיר של מתתיהו ובניו החשמונאים. כאן לומדים על נס פך השמן ועל הלכות הדלקת נרות חנוכה. מי לה' אליי!" } });
+
   window.TeireWorld = { PLACES, ITEMS, SKINS, HAIR, avatarSVG };
 })();
