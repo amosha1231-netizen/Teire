@@ -2169,7 +2169,7 @@
     setTab("map");
     const best = (player.best || {})[key] || 0;
     app.innerHTML = `
-      <div class="place-hero" style="--c:${key === "race" ? "#dc2626" : key === "piano" ? "#7c3aed" : "#db2777"}">
+      <div class="place-hero" style="--c:${key === "race" ? "#dc2626" : key === "piano" ? "#7c3aed" : key === "kdima" ? "#ea580c" : "#db2777"}">
         <div class="place-icon">${icon}</div><h1>${title}</h1>
         <p>השיא שלכם: ${best}</p>
       </div>
@@ -2196,7 +2196,7 @@
       <div class="row center-row"><button class="btn gold" id="again">שוב</button><a class="btn ghost" href="${gameExitHash()}">חזרה</a></div>
     </div>`;
   }
-  const GAME_TITLES = { swipe: "אתגר המקורות", race: "מרוץ המקורות", duel: "דו-קרב", "piano-q": "היכל הנגינה · שאלות", "piano-p": "היכל הנגינה · נגינה" };
+  const GAME_TITLES = { swipe: "אתגר המקורות", race: "מרוץ המקורות", duel: "דו-קרב", "piano-q": "היכל הנגינה · שאלות", "piano-p": "היכל הנגינה · נגינה", "kdima-t": "סדר הברכות · סדר השולחן", "kdima-f": "סדר הברכות · המקרר", "kdima-q": "סדר הברכות · מי ראשון?" };
   async function loadTop10(key, score) {
     const box = document.getElementById("top10");
     if (!box) return;
@@ -2269,6 +2269,64 @@
       },
     });
     game = { stop() { g.stop(); if (window.Music && Music.duck) Music.duck(false); } };
+  }
+
+  // ---- היכל סדר הברכות: על מה מברכים קודם (content/kdima.js, js/kdima.js) ----
+  const KDIMA_MODES = [
+    { id: "t", icon: "🍽️", name: "סדר השולחן", text: "מקישים על המאכלים לפי הסדר שבו מברכים. 4 שלבים" },
+    { id: "f", icon: "🧊", name: "המקרר", text: "מוציאים לפי הסדר, כמה שיותר נגד השעון" },
+    { id: "q", icon: "⚡", name: "מי ראשון?", text: "שני מאכלים: מקישים מהר על מה שמברכים קודם" },
+  ];
+  function viewKdima() {
+    if (!player.name) return viewOnboarding();
+    const K = window.TEIRE_KDIMA;
+    let mode = player.kdimaMode || "t", stage = 1;
+    const reached = Math.max(1, Math.min(4, player.kdimaStage || 1));
+    const extra = `
+      <h3 style="margin:14px 0 6px">איזה משחק?</h3>
+      <div class="piano-pick">${KDIMA_MODES.map(m => `<button class="piano-opt" data-mode="${m.id}"><span>${m.icon}</span><b>${m.name}</b><small>${m.text}</small></button>`).join("")}</div>
+      <div id="kstages" ${reached > 1 ? "" : "hidden"}>
+        <h3 style="margin:14px 0 6px">מאיזה שלב?</h3>
+        <div class="piano-pick">${K.STAGES.filter(st => st.id <= reached).map(st => `<button class="piano-opt" data-stage="${st.id}"><span>${st.icon}</span><b>שלב ${st.id}: ${st.name}</b><small>${st.text}</small></button>`).join("")}</div>
+      </div>
+      <p class="tiny muted">לפי שולחן ערוך אורח חיים סימן רי"א והמשנה ברורה שם (מנהג אשכנז). כשכמה מאכלים לפניך ורוצים לאכול מכולם. לפי מרן המחבר, כשהברכות שונות אפשר להקדים איזה שרוצים. לימוד בלבד: למעשה שואלים רב.</p>`;
+    gameIntro("kdima", "היכל סדר הברכות", "🍽️", "יש לפניכם כמה מאכלים? על מה מברכים <b>קודם</b>? המוציא, מזונות, הגפן, שבעת המינים, העץ, האדמה ושהכל, ומה קורה כשמשהו <b>חביב</b> עליכם או כשיש רק <b>חצי</b> פרי. כל סדר נכון מתקן ניצוץ קדושה ✨ ונותן ⚡ אנרגיה.", () => playKdima(mode, stage), extra);
+    const sync = () => {
+      app.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+      app.querySelectorAll("[data-stage]").forEach(b => b.classList.toggle("on", +b.dataset.stage === stage));
+      const ks = document.getElementById("kstages"); if (ks) ks.hidden = mode !== "t" || reached < 2;
+      const hero = app.querySelector(".place-hero p"); if (hero) hero.textContent = `השיא שלכם ב${KDIMA_MODES.find(m => m.id === mode).name}: ${(player.best || {})["kdima-" + mode] || 0}`;
+    };
+    app.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { mode = b.dataset.mode; player.kdimaMode = mode; savePlayer(); sync(); });
+    app.querySelectorAll("[data-stage]").forEach(b => b.onclick = () => { stage = +b.dataset.stage; sync(); });
+    sync();
+  }
+  function playKdima(mode, stage) {
+    stopGame();
+    app.innerHTML = `<div id="kgame"></div>${backToTorah}`;
+    const g = window.TeireKdima.start(document.getElementById("kgame"), {
+      mode, stage, esc,
+      onStage(st) { if (st > (player.kdimaStage || 1)) { player.kdimaStage = st; savePlayer(); } },
+      onSpark() {
+        player.sparks = (player.sparks || 0) + 1;
+        Food.setEnergy(player, Food.energy(player) + 5);
+        if (player.sparks % 10 === 0) { player.coins += 20; confetti(); toast(`🌟 ${player.sparks} ניצוצות קדושה! מתנה: 20🪙`); }
+        savePlayer(); refreshMe();
+      },
+      onEnd(score) {
+        stopGame();
+        const key = "kdima-" + mode;
+        app.innerHTML = gameOver(key, score, mode === "t" ? 3 : 1) + backToTorah;
+        document.querySelector(".result .big").insertAdjacentHTML("afterend", `<p class="muted">${KDIMA_MODES.find(m => m.id === mode).icon} ${KDIMA_MODES.find(m => m.id === mode).name} · ✨ ${player.sparks || 0} ניצוצות קדושה</p>`);
+        document.getElementById("again").onclick = () => playKdima(mode, stage);
+        // כל סדר הברכות בשורה, והמצלמה עוברת עליהם
+        const box = document.createElement("div");
+        document.querySelector(".result").before(box);
+        const show = window.TeireKdima.showcase(box, esc);
+        game = { stop() { show.stop(); } };
+      },
+    });
+    game = { stop() { g.stop(); } };
   }
 
   // ---- אתגר המקורות: משפט רץ אליכם, 5 שניות להחליק לצד של המקור הנכון ----
@@ -3453,7 +3511,7 @@
   // איזו מוזיקה מתנגנת בכל מקום באתר
   function moodFor(page, arg) {
     if (page === "debate") return arg ? "dark" : "study";
-    if (page === "swipe" || page === "race" || page === "duel" || page === "olama") return "upbeat";
+    if (page === "swipe" || page === "race" || page === "duel" || page === "olama" || page === "kdima") return "upbeat";
     if ((page === "town" || page === "b") && (arg === "tzfat" || arg === "meron")) return "mystic";
     if (page === "town" && arg === "jerusalem") return "jerusalem";
     if (page === "town" && arg === "parasha") return "study";
@@ -3467,7 +3525,7 @@
     const h = location.hash.replace(/^#\/?/, "");
     const [page, arg] = h.split("/");
     // משחקים (מירוץ, החלפה, ויכוח): שומרים את המקום שממנו נכנסו, כדי לחזור אליו
-    if (!["swipe", "race", "debate", "piano"].includes(page)) { try { sessionStorage.setItem("teire.returnTo", location.hash || "#/"); } catch (e) { /* ignore */ } }
+    if (!["swipe", "race", "debate", "piano", "kdima"].includes(page)) { try { sessionStorage.setItem("teire.returnTo", location.hash || "#/"); } catch (e) { /* ignore */ } }
     stopCity();
     stopDuel();
     stopGame();
@@ -3496,6 +3554,7 @@
     if (page === "swipe") return viewSwipe();
     if (page === "race") return viewRace();
     if (page === "piano") return viewPiano();
+    if (page === "kdima") return viewKdima();
     if (page === "debate") return viewDebate(arg);
     if (page === "learn") return viewLearn(arg);
     if (page === "review") return viewReview();
