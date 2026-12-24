@@ -181,6 +181,7 @@
       <button class="btn gold big-btn" data-close>יוצאים לדרך 🚶</button>`);
   }
   function foodQuiz(spot, el) {
+    const discussIn = (fb, q) => { const d = document.createElement("div"); d.className = "report-row"; fb.appendChild(d); discussRow(d, q); };
     if (document.querySelector(".food-ov")) return;
     const f = spot.food;
     const finish = (gone) => {
@@ -222,6 +223,7 @@
         ${why(q)}
         ${after ? `<button class="btn gold big-btn" id="afterQ">🎁 בונוס: ומה מברכים אחרי?</button>` : ""}
         <button class="btn ${after ? "ghost" : ""} big-btn" data-close>ממשיכים בדרך 🚶</button>`;
+      discussIn(fb, q);
       showEnd(fb);
       const a = fb.querySelector("#afterQ");
       if (a) a.onclick = () => ask(after, "🎁 ברכה אחרונה: בונוס", (ok2, fb2, q2) => {
@@ -230,6 +232,7 @@
           <div class="food-result ${ok2 ? "ok" : "no"}">${ok2 ? "🌟 נכון! עוד ניצוץ תוקן · <b>+🪙5</b>" : "לא נורא! התשובה הנכונה מסומנת בירוק."}</div>
           ${why(q2)}
           <button class="btn big-btn" data-close>ממשיכים בדרך 🚶</button>`;
+        discussIn(fb2, q2);
         showEnd(fb2);
       });
     });
@@ -1617,6 +1620,22 @@
     setTimeout(() => t.remove(), 2600);
   }
 
+  // 💬 דיון על השאלה + "יש כאן טעות?" (js/discuss.js). מופיע אחרי שעונים, בכל מקום שיש בו שאלה.
+  function discussRow(el, q) {
+    if (!el || !window.TeireDiscuss) return;
+    TeireDiscuss.mount(el, q);
+    const r = document.createElement("button");
+    r.type = "button"; r.className = "report-link"; r.textContent = "🚩 יש כאן טעות?";
+    r.onclick = () => TeireDiscuss.open(q, { error: true });
+    el.appendChild(r);
+  }
+  if (window.TeireDiscuss) TeireDiscuss.setup({
+    // השם שהשחקן בחר, והמזהה הסודי שלו (נוצר בפעם הראשונה ונשמר רק במכשיר)
+    who() { if (!player.secret) { ensureSecret(); savePlayer(); } return { name: player.name, secret: player.secret }; },
+    toast: t => toast(t),
+  });
+  const discussList = (el, items) => { if (el && window.TeireDiscuss) TeireDiscuss.mountList(el, items); };
+
   // ---------- שאלון כללי ----------
   // items: [{ question, answers, correct, source, prompt, reward, explain }]
   function runQuiz(guide, items, onDone, exitHref) {
@@ -1660,29 +1679,10 @@
           ${q.quote ? `<div class="quote">«${esc(q.quote)}»</div>` : ""}
           ${q.source ? `<div class="small muted" style="margin-top:10px">מקור: ${esc(q.source)}</div>` : ""}
           <button class="btn big-btn" id="next">${last ? "לסיום" : "לשאלה הבאה"}</button>
-          <div class="report-row"><button class="report-link" id="rep">🚩 לדווח שהתשובה לא נכונה</button></div>
-          <div id="repbox"></div>`;
+          <div class="report-row" id="discuss"></div>`;
         document.getElementById("next").onclick = () => { if (last) { window.scrollTo(0, 0); onDone(score, items.length, coins); } else { idx++; show(); } };
         revealNext(document.getElementById("next"));
-        document.getElementById("rep").onclick = () => {
-          document.getElementById("repbox").innerHTML = `
-            <div class="report-box">
-              <textarea id="repwhy" rows="2" maxlength="400" placeholder="מה לא נכון? (לא חובה)"></textarea>
-              <button class="btn ghost small" id="repsend">שליחה</button>
-            </div>`;
-          document.getElementById("repsend").onclick = async () => {
-            const btn = document.getElementById("repsend");
-            btn.disabled = true;
-            const reason = document.getElementById("repwhy").value.trim() || null;
-            try {
-              await db.report({ place: q.place || "", question: q.question, qkey: (q.place || "") + "|" + q.question, reason });
-              document.getElementById("repbox").innerHTML = `<div class="notice ok small">תודה! נבדוק את השאלה.</div>`;
-            } catch (e) {
-              btn.disabled = false;
-              toast("לא הצלחנו לשלוח את הדיווח, נסו שוב");
-            }
-          };
-        };
+        discussRow(document.getElementById("discuss"), q);
       });
     }
     show();
@@ -1884,7 +1884,7 @@
     let pool = [];
     try { pool = await db.approved(); } catch (e) { /* נשתמש בשאלות של החכמים */ }
     pool = pool.concat(...Sages.SAGES.map(s => s.quest));
-    const makeQuestions = () => db.shuffle(pool).slice(0, 5).map(q => ({ question: q.question, answers: q.answers, correct: q.correct, source: q.source || "" }));
+    const makeQuestions = () => db.shuffle(pool).slice(0, 5).map(q => ({ question: q.question, answers: q.answers, correct: q.correct, source: q.source || "", place: q.place || "" }));
     const soul = player.activeSoul && Sages.byId(player.activeSoul);
     // מזהה לכל לשונית, כדי ששתי לשוניות באותו דפדפן ייחשבו שני שחקנים
     let tab = null;
@@ -2016,6 +2016,7 @@
             <a class="btn ghost" href="#/b/${L.id}">חזרה ל${L.name}</a>
           </div>
         </div>`;
+      discussList(app.querySelector(".result"), questions.slice(0, qi + 1));
       stopDuel();
     }
 
@@ -2271,6 +2272,9 @@
     game = { stop() { g.stop(); if (window.Music && Music.duck) Music.duck(false); } };
   }
 
+  // משפט מאתגר המקורות או מהמרוץ, בצורה שהדיון מבין: השאלה היא המשפט, והתשובה היא המקור הנכון
+  const challengeQ = item => ({ place: "challenge", question: item.text, right: item.right });
+
   // ---- אתגר המקורות: משפט רץ אליכם, 5 שניות להחליק לצד של המקור הנכון ----
   function viewSwipe() {
     if (!player.name) return viewOnboarding();
@@ -2322,6 +2326,7 @@
     function end() {
       stopGame();
       app.innerHTML = gameOver("swipe", score, 3) + backToTorah;
+      discussList(app.querySelector(".result"), deck.slice(0, i).map(challengeQ));
       document.getElementById("again").onclick = playSwipe;
     }
     offKeys = sideInput(arena, s => answer(s));
@@ -2516,12 +2521,14 @@
     const bar = document.querySelector(".topbar"), barH = bar ? bar.getBoundingClientRect().height : 0;
     window.scrollTo(0, Math.max(0, $("race").getBoundingClientRect().top + window.scrollY - barH - 6));
     let banT = 0, lastHud = "", hudLast = {};
+    const seenItems = []; // המשפטים שהופיעו במרוץ, לדיון בסוף
     if (window.Music && Music.duck) Music.duck(true);
     const r = TeireRace.start({
       root: track, look: car0.look, boost: car0.boost, shield: car0.shield, decks: stages.map(st => db.shuffle(st.items)), theme: world.theme, speed: world.speed, driver: { name: player.name }, sidesFor,
       tutorial,
       ui: {
         question(item, sides, mode) {
+          if (item && $("tutor").hidden && !seenItems.includes(item)) seenItems.push(item);
           $("rq").textContent = item ? "\"" + item.text + "\"" : mode === "ready" ? "מתכוננים לזינוק..." : "🔥 טורבו!";
           // באימון, בין השערים, לוח השאלה מוסתר כדי שיהיה מקום להסבר
           $("rq").classList.toggle("hide", !item && mode !== "ready" && !$("tutor").hidden);
@@ -2583,6 +2590,7 @@
           if (next && passed >= RACE_UNLOCK && !nextWasOpen) player.raceTracks = next.n;
           savePlayer();
           app.innerHTML = gameOver("race", score, world.coins) + backToTorah;
+          discussList(app.querySelector(".result"), seenItems.map(challengeQ));
           if (next && !nextWasOpen && raceOpen(next.n)) {
             document.querySelector(".result h2").insertAdjacentHTML("afterend", `<p class="notice ok">🔓 נפתח מסלול חדש: ${next.icon} ${next.name}! <a href="#/race" id="gonext">לעבור אליו</a></p>`);
             document.getElementById("gonext").onclick = () => { player.raceTrack = next.n; savePlayer(); };
@@ -3125,6 +3133,57 @@
       } catch (e) { toast("לא הצלחנו לסגור את הדיווחים, נסו שוב"); }
     });
   }
+  // 💬 דיונים: תגובות שמחכות לאישור, דיווחי "יש כאן טעות" שעוד לא טופלו, והתגובות האחרונות
+  let discussTab = "pending";
+  async function loadDiscuss() {
+    const box = document.getElementById("zlist");
+    if (!box) return;
+    const D = db.discuss;
+    let rows, premod = true;
+    try { [rows, premod] = await Promise.all([D.adminList(discussTab), D.premod()]); } catch (e) {
+      box.innerHTML = e.notReady ? `<div class="card small">כדי להפעיל את הדיונים, מריצים פעם אחת את <b>supabase/update-13.sql</b> ב-Supabase (SQL Editor). עד אז "יש כאן טעות?" נשלח לרשימת הדיווחים למטה.</div>` : errorBox(e);
+      return;
+    }
+    const tabs = [["pending", "⏳ מחכות לאישור"], ["errors", "🚩 טעויות פתוחות"], ["recent", "🕑 אחרונות"]];
+    const HELD = { link: "קישור", email: "אימייל", phone: "טלפון", words: "מילה לא יפה", spam: "תווים חוזרים" };
+    const statusName = { pending: "⏳ מחכה", visible: "✅ מופיעה", hidden: "🙈 מוסתרת" };
+    box.innerHTML = `<div class="card">
+      <label class="row dz-premod"><input type="checkbox" id="premod" ${premod ? "checked" : ""}> כל תגובה מחכה לאישור שלי לפני שהיא מופיעה (מומלץ באתר לילדים)</label>
+      <p class="small muted" style="margin:4px 0 0">תגובה עם קישור, טלפון, אימייל או מילה לא יפה מחכה לאישור תמיד. 3 סימוני "לא בסדר" מחזירים תגובה להמתנה.</p>
+      <div class="row" style="margin-top:8px">${tabs.map(([id, name]) => `<button class="btn ${discussTab === id ? "" : "ghost"} small-btn" data-ztab="${id}">${name}</button>`).join("")}</div>
+    </div>
+    ${rows.map(c => `<div class="card dz-admin ${c.kind === "error" ? "err" : ""}" data-zid="${esc(c.id)}">
+      <div class="small muted">${c.kind === "error" ? "🚩 דיווח טעות" : "💬 תגובה"} · ${statusName[c.status] || ""}${c.place && placeById(c.place) ? " · " + esc(placeById(c.place).name) : ""}${c.flags ? ` · ⚑ ${c.flags} סימונים` : ""}${c.auto_held ? ` · נעצרה בגלל: ${HELD[c.auto_held] || esc(c.auto_held)}` : ""}</div>
+      <div class="dz-q" data-noi18n>${esc(c.question)}</div>
+      <div><b>${c.is_team ? "✅ " : ""}${esc(c.name)}:</b> <span data-noi18n>${esc(c.body)}</span></div>
+      <div class="row" style="margin-top:8px">
+        ${c.status !== "visible" ? `<button class="btn good small-btn" data-zact="show">אישור</button>` : `<button class="btn ghost small-btn" data-zact="hide">הסתרה</button>`}
+        ${c.kind === "error" && !c.resolved ? `<button class="btn ghost small-btn" data-zact="resolve">✓ טיפלתי</button>` : ""}
+        <button class="btn ghost small-btn" data-zact="open">💬 לדיון ולענות</button>
+        ${c.is_team ? "" : `<button class="btn ghost small-btn" data-zact="block">⛔ חסימת הכותב</button>`}
+        <button class="btn bad small-btn" data-zact="del">מחיקה</button>
+      </div>
+    </div>`).join("") || `<div class="card muted center">${discussTab === "pending" ? "אין תגובות שמחכות 👍" : discussTab === "errors" ? "אין דיווחי טעות פתוחים 👍" : "עוד אין תגובות"}</div>`}`;
+    box.querySelector("#premod").onchange = async ev => {
+      try { await D.setPremod(ev.target.checked); toast(ev.target.checked ? "מעכשיו כל תגובה מחכה לאישור" : "מעכשיו תגובות נקיות מופיעות מיד"); }
+      catch (e) { ev.target.checked = !ev.target.checked; toast("לא הצלחנו לשמור, נסו שוב"); }
+    };
+    box.querySelectorAll("[data-ztab]").forEach(b => b.onclick = () => { discussTab = b.dataset.ztab; loadDiscuss(); });
+    box.querySelectorAll("[data-zact]").forEach(btn => btn.onclick = async () => {
+      const card = btn.closest("[data-zid]"), id = Number(card.dataset.zid), c = rows.find(x => x.id === id), act = btn.dataset.zact;
+      if (act === "open") return TeireDiscuss.open({ question: c.question, place: c.place }, { focus: true });
+      if ((act === "del" || act === "block") && !btn.dataset.sure) { btn.dataset.sure = "1"; btn.textContent = "בטוח? לחצו שוב"; btn.classList.add("bad"); return; }
+      card.querySelectorAll("button").forEach(b => b.disabled = true);
+      try {
+        if (act === "show") await D.setStatus(id, "visible");
+        else if (act === "hide") await D.setStatus(id, "hidden");
+        else if (act === "resolve") await D.resolve(id);
+        else if (act === "block") await D.block(id);
+        else if (act === "del") await D.remove(id);
+        loadDiscuss();
+      } catch (e) { card.insertAdjacentHTML("beforeend", errorBox(e)); }
+    });
+  }
   // מי משחק מאנדרואיד ומי מאייפון, כדי לבחור חברים שיעזרו לבדוק את אפליקציית האנדרואיד
   async function loadDevices() {
     const box = document.getElementById("dlist");
@@ -3161,6 +3220,8 @@
         <button class="btn ghost" id="logout">יציאה</button>
       </div>
       <div id="plist"><p class="muted">טוען...</p></div>
+      <h2 style="margin:18px 0 8px">💬 דיונים על שאלות</h2>
+      <div id="zlist"><p class="muted">טוען...</p></div>
       <h2 style="margin:18px 0 8px">📱 שחקנים לפי טלפון</h2>
       <div id="dlist"><p class="muted">טוען...</p></div>
       <h2 style="margin:18px 0 8px">🚩 דיווחים על תשובות</h2>
@@ -3171,6 +3232,7 @@
     document.getElementById("showapproved").onclick = showApproved;
 
     loadReports();
+    loadDiscuss();
     loadDevices();
     let list;
     try { list = await db.pending(); } catch (e) { document.getElementById("plist").innerHTML = errorBox(e); return; }

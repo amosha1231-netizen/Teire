@@ -368,7 +368,10 @@
             : mode === "survive" ? `<h3>🔥 נשארו במשחק: ${ranked.filter(([, p]) => p.alive).length}</h3><div class="olama-names">${ranked.map(([, p]) => `<span class="olama-name ${p.alive ? "" : "out"}">${esc(p.name)}</span>`).join("")}</div>`
             : `<h3>👥 הקהל שנשאר: ${alivePlayers().length}</h3><div class="olama-names">${ranked.filter(([id]) => id !== st.oneId).map(([, p]) => `<span class="olama-name ${p.alive ? "" : "out"}">${esc(p.name)}</span>`).join("")}</div>`}</div>
           <div class="row center-row">${end ? `<button class="btn gold" id="again">משחק חדש</button><a class="btn ghost" href="#/">🗺️ למפה</a>` : `<button class="btn gold big-btn" id="next">לשאלה הבאה ⬅ <span id="nextcd"></span></button>`}</div>`;
-        if (end) document.getElementById("again").onclick = () => { location.hash = "#/olama"; };
+        if (end) {
+          document.getElementById("again").onclick = () => { location.hash = "#/olama"; };
+          if (window.TeireDiscuss) TeireDiscuss.mountList(app(), questions.slice(0, st.idx + 1));
+        }
         else {
           document.getElementById("next").onclick = () => ask(st.idx + 1);
           // עוברים לבד לשאלה הבאה אחרי כמה שניות, כדי שהמשחק לא ייעצר אם המנחה לא לוחץ
@@ -523,6 +526,7 @@
       const r = (s.res || {})[pid];
       if (s.phase === "q") {
         myAns = null;
+        if (s.q && !played.some(x => x.question === s.q.question)) played.push({ question: s.q.question });
         qStart = Date.now();
         if (s.mode !== "quiz" && !isOne && key && s.idx > 0 && lastRes && !lastRes[3]) return waiting("יצאת מהמשחק 😅", `<p>אפשר להמשיך לצפות במסך</p>`);
         app().innerHTML = `
@@ -575,8 +579,10 @@
       app().innerHTML = `<div class="card center olama-res"><h1>${title}</h1>${s.mode === "quiz" ? `<p>${r[1]} נקודות</p>` : ""}
         <p class="small muted">תודה שהשתתפת! המשחק המלא מחכה במפה</p>
         <div class="row center-row"><a class="btn" href="#/">למסע בתורה</a></div></div>`;
+      if (window.TeireDiscuss) TeireDiscuss.mountList(app().querySelector(".olama-res"), played);
     }
     let lastRes = null;
+    const played = []; // השאלות שהופיעו בטלפון, לדיון בסוף המשחק
     const myTeam = st => st.teams && st.tm && st.tm[pid] != null ? st.teams[st.tm[pid]] : null;
 
     session = { close() { joined = false; stopClock(); ch.close(); } };
