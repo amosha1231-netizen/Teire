@@ -797,6 +797,7 @@
       ["#/souls", "🕯️", soul ? `נשמת ${soul.name}` : "היכל הנשמות", `${player.souls.length}/${Sages.SAGES.length} נשמות`],
       ["#/journey", "🧭", "מסע הפתיחה", journeyOn() ? `תחנה ${Math.min(J.step, JOURNEY.length - 1) + 1}/${JOURNEY.length}` : J && J.done ? "הושלם ✓" : ""],
       ["#/leaders", "🏆", "טבלת האלופים", ""],
+      ["#/city3d", "🏙️", "ירושלים בתלת מימד", "חדש! נוסעים בעיר אל ההיכלים"],
       ["#/olama", "🌐", "היכל עלמא", "משחק חי עם כל החדר"],
       ["#/device", "📱", "באיזה טלפון אתם משחקים?", deviceName(player.device)],
       ["#/review", "📋", "כל השאלות והמקורות", ""],
@@ -2391,6 +2392,30 @@
       <p class="small" id="rwmsg"></p>
     </div>`;
   }
+  // ---------- ירושלים בתלת מימד (js/city3d.js) ----------
+  // הקוד והספרייה (three.js) נטענים רק כשנכנסים לכאן, כדי שהמפה הרגילה תישאר מהירה.
+  function viewCity3D() {
+    if (!player.name) return viewOnboarding();
+    stopGame();
+    document.body.classList.add("c3-on");
+    app.innerHTML = `<div class="c3-wrap" id="c3wrap"></div>`;
+    let inst = null, stopped = false;
+    const exit = () => { location.hash = gameExitHash(); };
+    game = { stop() { stopped = true; document.body.classList.remove("c3-on"); if (inst) inst.stop(); } };
+    const pool = (window.TEIRE_SEED || []).filter(q => q && q.answers && q.answers.length === 4);
+    const api = {
+      esc, exit,
+      coins: () => player.coins,
+      question: () => pool[Math.floor(Math.random() * pool.length)],
+      reward(n) { player.coins += n; player.c3Correct = (player.c3Correct || 0) + 1; savePlayer(); confetti(); },
+    };
+    import("./city3d.js").then(m => m.start(document.getElementById("c3wrap"), api)).then(i => { if (stopped) i.stop(); else inst = i; })
+      .catch(err => {
+        console.error(err);
+        const w = document.getElementById("c3wrap");
+        if (w) w.innerHTML = `<div class="c3-err"><h2>🏙️ ירושלים בתלת מימד</h2><p>הטלפון או הדפדפן הזה לא מצליח להציג את העיר בתלת מימד. נסו לעדכן את הדפדפן, או לשחק מטלפון חדש יותר.</p><a class="btn gold" href="#/">חזרה למפה</a></div>`;
+      });
+  }
   function viewRace() {
     if (!player.name) return viewOnboarding();
     gameIntro("race", "מרוץ המקורות", "🏎️", "שער עם שני שלטים מתקרב, ובכל שלט מקור אחר למשפט שלמעלה. עברו לנתיב של המקור הנכון לפני שמגיעים לשער: הזיזו את הג'ויסטיק, החליקו, הקישו על צד הכביש או השתמשו בחיצים. נתיב לא נכון, או להישאר באמצע מול המחסום, ואתם בחוץ! כל 4 תשובות ברצף: טורבו ונקודת בונוס. ברמפה המכונית עפה, נכנסים לתא הנהג ומטים את הגוף לצד המקור הנכון: נחיתה נכונה שווה 3 נקודות.", playRace, worldsHTML() + garageHTML());
@@ -3529,7 +3554,7 @@
     const h = location.hash.replace(/^#\/?/, "");
     const [page, arg] = h.split("/");
     // משחקים (מירוץ, החלפה, ויכוח): שומרים את המקום שממנו נכנסו, כדי לחזור אליו
-    if (!["swipe", "race", "debate", "piano"].includes(page)) { try { sessionStorage.setItem("teire.returnTo", location.hash || "#/"); } catch (e) { /* ignore */ } }
+    if (!["swipe", "race", "debate", "piano", "city3d"].includes(page)) { try { sessionStorage.setItem("teire.returnTo", location.hash || "#/"); } catch (e) { /* ignore */ } }
     stopCity();
     stopDuel();
     stopGame();
@@ -3557,6 +3582,7 @@
     if (page === "leaders") return viewLeaders();
     if (page === "swipe") return viewSwipe();
     if (page === "race") return viewRace();
+    if (page === "city3d") return viewCity3D();
     if (page === "piano") return viewPiano();
     if (page === "debate") return viewDebate(arg);
     if (page === "learn") return viewLearn(arg);
