@@ -1207,3 +1207,44 @@ html.lite .av-eyes, html.lite .avatar-stage > svg, html.lite .sum-hero > svg, ht
 html.lite .map-svg.map-foam { opacity: .5; }
 html.lite .map-sparks .spark { opacity: .6; transform: none; }
 html.lite .bird { display: none; }
+
+/* ---------- 💬 דיון על שאלה (js/discuss.js) ---------- */
+.report-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+.discuss-btn { background: var(--primary-soft); color: var(--primary); border: 2px solid #c9d7f2; border-radius: 999px; padding: 7px 14px; font: inherit; font-size: .92rem; font-weight: 700; cursor: pointer; }
+.discuss-btn:active { transform: scale(.97); }
+.discuss-list { margin-top: 14px; text-align: start; border: 2px solid var(--line); border-radius: 16px; background: #fffdf7; }
+.discuss-list summary { cursor: pointer; padding: 10px 14px; font-weight: 700; color: var(--primary); }
+.discuss-rows { display: grid; gap: 6px; padding: 0 10px 10px; }
+.discuss-row { display: flex; gap: 10px; justify-content: space-between; align-items: center; text-align: start; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font: inherit; font-size: .9rem; color: var(--ink); cursor: pointer; }
+.discuss-row b { flex: none; color: var(--primary); }
+.dz-ov { position: fixed; inset: 0; z-index: 60; background: rgba(15, 23, 42, .5); display: grid; place-items: center; overflow-y: auto;
+  padding: max(16px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); }
+.dz-card { width: min(520px, 100%); margin: 0; text-align: start; animation: pingIn .25s ease-out; }
+.dz-head { display: flex; justify-content: space-between; align-items: center; }
+.dz-head h3 { margin: 0; }
+.dz-x { background: none; border: 0; font-size: 1.3rem; cursor: pointer; color: var(--muted); padding: 4px 8px; }
+.dz-q { background: #fff7e0; border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-weight: 700; }
+.dz-q .small { font-weight: 400; margin-top: 4px; }
+.dz-list { display: grid; gap: 8px; max-height: 42vh; overflow-y: auto; padding: 2px; }
+.dz-c { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: #fff; }
+.dz-c.team { border-color: #a7e3bb; background: var(--good-soft); }
+.dz-c.err { border-inline-start: 4px solid var(--bad); }
+.dz-c.mine { opacity: .75; border-style: dashed; }
+.dz-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .85rem; }
+.dz-meta .muted { margin-inline-start: auto; font-size: .78rem; }
+.dz-tag { background: var(--bad-soft); color: var(--bad); border-radius: 999px; padding: 0 8px; font-size: .75rem; }
+.dz-tag.ok { background: var(--good-soft); color: var(--good); }
+.dz-body { margin-top: 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dz-flag { background: none; border: 0; color: var(--muted); font-size: .75rem; cursor: pointer; padding: 2px 0 0; }
+.dz-form { margin-top: 10px; display: grid; gap: 8px; }
+.dz-form textarea { width: 100%; box-sizing: border-box; border-radius: 12px; padding: 8px 10px; font: inherit; border: 2px solid var(--line); resize: vertical; }
+.dz-kinds { display: flex; gap: 6px; flex-wrap: wrap; }
+.dz-kind { flex: 1; background: #fff; border: 2px solid var(--line); border-radius: 999px; padding: 6px 10px; font: inherit; font-size: .85rem; cursor: pointer; }
+.dz-kind.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.dz-kind[data-kind="error"].on { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+.dz-send { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dz-rules { margin: 0; }
+.dz-admin .dz-q { font-weight: 600; font-size: .95rem; }
+.dz-admin.err { border-inline-start: 5px solid var(--bad); }
+.dz-premod { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; justify-content: flex-start; font-weight: 600; }
+.dz-premod input { flex: none; width: 20px; height: 20px; margin: 0; }

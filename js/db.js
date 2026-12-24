@@ -282,9 +282,108 @@
     },
   };
 
+  // ---------- 💬 דיון על שאלות (supabase/update-12.sql) ----------
+  // שחקנים כותבים וקוראים רק דרך הפונקציות בשרת. המזהה הסודי (secret) מגביל קצב ומאפשר למנהל לחסום, ולא נשלח לאחרים.
+  const DISCUSS_ERR = { "too fast": "רגע, אפשר לכתוב תגובה אחת כל 20 שניות", "too many": "הגעתם למספר התגובות להיום. נתראה מחר!", busy: "יש עכשיו עומס בדיונים, נסו שוב בעוד כמה דקות", duplicate: "כבר כתבתם את התגובה הזאת", blocked: "אי אפשר לכתוב תגובות מהמכשיר הזה", "bad length": "התגובה צריכה להיות בין 2 ל-500 תווים" };
+  const discussError = e => {
+    const m = (e && e.message) || "";
+    const k = Object.keys(DISCUSS_ERR).find(x => m.includes(x));
+    if (k) return new Error(DISCUSS_ERR[k]);
+    // הפונקציות עוד לא קיימות בשרת: המנהל צריך להריץ את update-12.sql
+    if (/discuss|PGRST202|PGRST205|42883|42P01|404/.test(m + " " + (e && e.code))) { const x = new Error("הדיונים עוד לא הופעלו בשרת"); x.notReady = true; return x; }
+    return new Error("לא הצלחנו להתחבר, נסו שוב");
+  };
+  const remoteDiscuss = {
+    async list(qkey) {
+      const { data, error } = await sb.rpc("discuss_list", { p_qkey: qkey });
+      if (error) throw discussError(error);
+      return data || [];
+    },
+    async counts(keys) {
+      if (!keys.length) return {};
+      const { data, error } = await sb.rpc("discuss_counts", { p_keys: keys.slice(0, 50) });
+      if (error) throw discussError(error);
+      return Object.fromEntries((data || []).map(r => [r.qkey, Number(r.n)]));
+    },
+    async post(r) {
+      const { data, error } = await sb.rpc("discuss_post", { p_qkey: r.qkey, p_place: r.place || "", p_question: r.question, p_name: r.name, p_body: r.body, p_kind: r.kind, p_client: r.client || null });
+      if (error) throw discussError(error);
+      return data;
+    },
+    async flag(id, client) {
+      const { error } = await sb.rpc("discuss_flag", { p_id: id, p_client: client });
+      if (error) throw discussError(error);
+    },
+    // ---- מנהל ----
+    async adminList(which) {
+      let q = sb.from("discussions").select("id, qkey, place, question, name, body, kind, status, is_team, resolved, flags, auto_held, created_at");
+      if (which === "pending") q = q.eq("status", "pending").order("created_at");
+      else if (which === "errors") q = q.eq("kind", "error").eq("resolved", false).neq("status", "hidden").order("created_at");
+      else q = q.order("created_at", { ascending: false });
+      const { data, error } = await q.limit(200);
+      if (error) throw discussError(error);
+      return data || [];
+    },
+    async setStatus(id, status) {
+      const { error } = await sb.from("discussions").update({ status }).eq("id", id);
+      if (error) throw error;
+    },
+    async resolve(id) {
+      const { error } = await sb.from("discussions").update({ resolved: true }).eq("id", id);
+      if (error) throw error;
+    },
+    async remove(id) {
+      const { error } = await sb.from("discussions").delete().eq("id", id);
+      if (error) throw error;
+    },
+    async block(id) {
+      const { error } = await sb.rpc("discuss_block", { p_id: id });
+      if (error) throw error;
+    },
+    async premod() {
+      const { data, error } = await sb.from("discuss_settings").select("premod").eq("id", 1).maybeSingle();
+      if (error) throw discussError(error);
+      return data ? data.premod : true;
+    },
+    async setPremod(on) {
+      const { error } = await sb.from("discuss_settings").update({ premod: !!on }).eq("id", 1);
+      if (error) throw error;
+    },
+  };
+  // מצב מקומי (בלי שרת): הכול נשמר בדפדפן הזה, לבדיקה
+  const DKEY = "teire.discuss.local";
+  const dAll = () => { try { return JSON.parse(localStorage.getItem(DKEY)) || []; } catch (e) { return []; } };
+  const dSave = l => { try { localStorage.setItem(DKEY, JSON.stringify(l.slice(-500))); } catch (e) { /* ignore */ } };
+  const dEdit = (id, f) => dSave(dAll().map(x => x.id === id ? { ...x, ...f } : x));
+  const localDiscuss = {
+    async list(qkey) { return dAll().filter(x => x.qkey === qkey && x.status === "visible"); },
+    async counts(keys) { const c = {}; dAll().forEach(x => { if (x.status === "visible" && keys.includes(x.qkey)) c[x.qkey] = (c[x.qkey] || 0) + 1; }); return c; },
+    async post(r) {
+      const team = local._admin, list = dAll();
+      const status = team ? "visible" : (localStorage.getItem(DKEY + ".premod") === "0" ? "visible" : "pending");
+      list.push({ id: Date.now(), qkey: r.qkey, place: r.place, question: r.question, name: team ? "צוות האתר" : r.name, body: r.body, kind: r.kind, status, is_team: team, resolved: false, flags: 0, created_at: new Date().toISOString() });
+      dSave(list);
+      return status;
+    },
+    async flag(id) { const x = dAll().find(y => y.id === id); if (x) dEdit(id, { flags: x.flags + 1, status: x.flags + 1 >= 3 && !x.is_team ? "pending" : x.status }); },
+    async adminList(which) {
+      const l = dAll();
+      if (which === "pending") return l.filter(x => x.status === "pending");
+      if (which === "errors") return l.filter(x => x.kind === "error" && !x.resolved && x.status !== "hidden");
+      return l.reverse();
+    },
+    async setStatus(id, status) { dEdit(id, { status }); },
+    async resolve(id) { dEdit(id, { resolved: true }); },
+    async remove(id) { dSave(dAll().filter(x => x.id !== id)); },
+    async block(id) { dEdit(id, { status: "hidden" }); },
+    async premod() { return localStorage.getItem(DKEY + ".premod") !== "0"; },
+    async setPremod(on) { localStorage.setItem(DKEY + ".premod", on ? "1" : "0"); },
+  };
+
   if (useSupabase) sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
   window.TeireDB = useSupabase ? remote : local;
   window.TeireDB.accounts = accounts;
+  window.TeireDB.discuss = useSupabase ? remoteDiscuss : localDiscuss;
   window.TeireDB.shuffle = shuffle;
   window.TeireDB.realtime = sb; // לדו-קרב בזמן אמת (null במצב מקומי)
 
