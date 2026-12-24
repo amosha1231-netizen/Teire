@@ -180,7 +180,7 @@
         load();
       } catch (e) {
         if (e.notReady && kind === "error") {
-          // עד שהמנהל מריץ את update-12.sql, דיווח על טעות נשלח לרשימת הדיווחים הישנה
+          // עד שהמנהל מריץ את update-13.sql, דיווח על טעות נשלח לרשימת הדיווחים הישנה
           try {
             await db().report({ place: q.place || "", question: qText(q).slice(0, 400), qkey: k.slice(0, 500), reason: body.slice(0, 400) });
             ta.value = ""; msg.innerHTML = `<div class="notice ok small">תודה! נבדוק את השאלה.</div>`;

@@ -3141,7 +3141,7 @@
     const D = db.discuss;
     let rows, premod = true;
     try { [rows, premod] = await Promise.all([D.adminList(discussTab), D.premod()]); } catch (e) {
-      box.innerHTML = e.notReady ? `<div class="card small">כדי להפעיל את הדיונים, מריצים פעם אחת את <b>supabase/update-12.sql</b> ב-Supabase (SQL Editor). עד אז "יש כאן טעות?" נשלח לרשימת הדיווחים למטה.</div>` : errorBox(e);
+      box.innerHTML = e.notReady ? `<div class="card small">כדי להפעיל את הדיונים, מריצים פעם אחת את <b>supabase/update-13.sql</b> ב-Supabase (SQL Editor). עד אז "יש כאן טעות?" נשלח לרשימת הדיווחים למטה.</div>` : errorBox(e);
       return;
     }
     const tabs = [["pending", "⏳ מחכות לאישור"], ["errors", "🚩 טעויות פתוחות"], ["recent", "🕑 אחרונות"]];

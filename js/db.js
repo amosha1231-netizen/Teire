@@ -282,14 +282,14 @@
     },
   };
 
-  // ---------- 💬 דיון על שאלות (supabase/update-12.sql) ----------
+  // ---------- 💬 דיון על שאלות (supabase/update-13.sql) ----------
   // שחקנים כותבים וקוראים רק דרך הפונקציות בשרת. המזהה הסודי (secret) מגביל קצב ומאפשר למנהל לחסום, ולא נשלח לאחרים.
   const DISCUSS_ERR = { "too fast": "רגע, אפשר לכתוב תגובה אחת כל 20 שניות", "too many": "הגעתם למספר התגובות להיום. נתראה מחר!", busy: "יש עכשיו עומס בדיונים, נסו שוב בעוד כמה דקות", duplicate: "כבר כתבתם את התגובה הזאת", blocked: "אי אפשר לכתוב תגובות מהמכשיר הזה", "bad length": "התגובה צריכה להיות בין 2 ל-500 תווים" };
   const discussError = e => {
     const m = (e && e.message) || "";
     const k = Object.keys(DISCUSS_ERR).find(x => m.includes(x));
     if (k) return new Error(DISCUSS_ERR[k]);
-    // הפונקציות עוד לא קיימות בשרת: המנהל צריך להריץ את update-12.sql
+    // הפונקציות עוד לא קיימות בשרת: המנהל צריך להריץ את update-13.sql
     if (/discuss|PGRST202|PGRST205|42883|42P01|404/.test(m + " " + (e && e.code))) { const x = new Error("הדיונים עוד לא הופעלו בשרת"); x.notReady = true; return x; }
     return new Error("לא הצלחנו להתחבר, נסו שוב");
   };
