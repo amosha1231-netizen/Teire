@@ -181,6 +181,7 @@
       <button class="btn gold big-btn" data-close>יוצאים לדרך 🚶</button>`);
   }
   function foodQuiz(spot, el) {
+    const discussIn = (fb, q) => { const d = document.createElement("div"); d.className = "report-row"; fb.appendChild(d); discussRow(d, q); };
     if (document.querySelector(".food-ov")) return;
     const f = spot.food;
     const finish = (gone) => {
@@ -222,6 +223,7 @@
         ${why(q)}
         ${after ? `<button class="btn gold big-btn" id="afterQ">🎁 בונוס: ומה מברכים אחרי?</button>` : ""}
         <button class="btn ${after ? "ghost" : ""} big-btn" data-close>ממשיכים בדרך 🚶</button>`;
+      discussIn(fb, q);
       showEnd(fb);
       const a = fb.querySelector("#afterQ");
       if (a) a.onclick = () => ask(after, "🎁 ברכה אחרונה: בונוס", (ok2, fb2, q2) => {
@@ -230,6 +232,7 @@
           <div class="food-result ${ok2 ? "ok" : "no"}">${ok2 ? "🌟 נכון! עוד ניצוץ תוקן · <b>+🪙5</b>" : "לא נורא! התשובה הנכונה מסומנת בירוק."}</div>
           ${why(q2)}
           <button class="btn big-btn" data-close>ממשיכים בדרך 🚶</button>`;
+        discussIn(fb2, q2);
         showEnd(fb2);
       });
     });
@@ -770,6 +773,15 @@
     route();
   }
 
+  // מצב חסכוני (js/perf.js): אוטומטי לפי מהירות הטלפון, תמיד פועל, או כבוי
+  function liteLabel() {
+    const P = window.TeirePerf;
+    if (!P) return "";
+    if (P.mode === "on") return "פועל: בלי תנועה קישוטית במפה";
+    if (P.mode === "off") return "כבוי: כל האנימציות פועלות";
+    return P.lite ? "אוטומטי (פועל, הטלפון התקשה)" : "אוטומטי (כבוי כרגע)";
+  }
+
   // ---------- התפריט (☰ בסרגל העליון) ----------
   // כל הקישורים שלא צריכים להיות על המפה: הנשמה, מסע הפתיחה, טבלת האלופים, היכל עלמא, הטלפון, החלפת שחקן
   function closeMenu() {
@@ -791,6 +803,7 @@
       ["tour", "🎓", "הדרכה למתחילים", "לראות שוב איך משחקים"],
       ["share", "📤", "שתפו את המשחק", "שלחו לחברים"],
     ];
+    if (window.TeirePerf) items.push(["lite", "🔋", "מצב חסכוני", liteLabel()]);
     const wrap = document.createElement("div");
     wrap.className = "menu-wrap";
     wrap.innerHTML = `
@@ -803,7 +816,7 @@
         </div>
         <nav class="menu-list">
           ${items.map(([href, icon, title, sub]) => `
-            <a class="menu-item" href="${href === "tour" || href === "share" ? "#/" : href}" ${href === "tour" ? `data-tour="1"` : href === "share" ? `data-share="1"` : ""}>
+            <a class="menu-item" href="${href === "tour" || href === "share" || href === "lite" ? "#/" : href}" ${href === "tour" ? `data-tour="1"` : href === "share" ? `data-share="1"` : href === "lite" ? `data-lite="1"` : ""}>
               <span class="menu-ic">${icon}</span><span class="menu-t">${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="menu-arrow">‹</span>
             </a>`).join("")}
         </nav>
@@ -816,6 +829,12 @@
     wrap.querySelectorAll(".menu-item").forEach(a => a.addEventListener("click", ev => {
       const tour = a.dataset.tour;
       closeMenu();
+      if (a.dataset.lite) {
+        ev.preventDefault();
+        TeirePerf.next();
+        toast("🔋 " + liteLabel());
+        return;
+      }
       if (a.dataset.share) {
         ev.preventDefault();
         if (window.TeireNative) TeireNative.share({ title: "מסע בתורה", text: "בואו לשחק איתי במסע בתורה: חידות בתורה ובגמרא 📜", url: "https://amosha1231-netizen.github.io/Teire/" })
@@ -937,6 +956,7 @@
       cancelAnimationFrame(cityLoop.raf); window.removeEventListener("keydown", cityLoop.onKey); window.removeEventListener("keyup", cityLoop.onKey);
       if (cityLoop.ro) cityLoop.ro.disconnect();
       if (cityLoop.onResize) window.removeEventListener("resize", cityLoop.onResize);
+      if (cityLoop.watch) cityLoop.watch.stop();
       cityLoop = null;
     }
     document.body.classList.remove("in-city");
@@ -984,6 +1004,7 @@
           ${mapScenery.waves()}
           <svg class="map-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${mapScenery.shallow(pts)}</svg>
           <svg class="map-svg map-foam" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${mapScenery.foam(pts)}</svg>
+          ${mapScenery.shadow()}
           <svg class="map-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
             <defs>
               <linearGradient id="landg" x1="0" y1="0" x2="0" y2="1">
@@ -993,7 +1014,6 @@
               <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".1"/>
               </linearGradient>
-              <filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="9"/></filter>
               <pattern id="grass" width="46" height="38" patternUnits="userSpaceOnUse">
                 <path d="M8 30 l3 -7 l3 7 M30 12 l2.5 -6 l2.5 6" fill="none" stroke="rgba(40,90,20,.1)" stroke-width="2" stroke-linecap="round"/>
               </pattern>
@@ -1036,6 +1056,7 @@
         <div class="city-hint" id="hint">👆 הקישו על מקום כדי ללכת אליו</div>
       </div>`;
 
+    mapScenery.paintShadow(document.getElementById("mapShadow"));
     if (typeof player.tour === "number") setTimeout(startTour, 600);
     else if (!player.foodIntro && FOOD_NAMES().length) setTimeout(foodIntro, 700);
     else Parasha.ready.then(() => setTimeout(offerWeekly, 700));
@@ -1242,6 +1263,8 @@
     meState = ""; refreshMe();
     camera(true);
     wake();
+    // מהירות (js/perf.js): מה שזז מחוץ למסך עוצר, ובודקים אם הטלפון צריך מצב חסכוני
+    if (window.TeirePerf) { loop.watch = TeirePerf.watch(city, ".spark, .food, .cloud, .cloud-sh, .area-icon"); TeirePerf.probe(); }
   }
 
   // ---------- עולם בתוך עיר (ירושלים) ----------
@@ -1532,14 +1555,46 @@
           <g opacity=".7">${SHAPES.map(p => `<polygon points="${pts(p)}" fill="none" stroke="#a9e6f7" stroke-opacity=".6" stroke-width="64" stroke-linejoin="round"/>`).join("")}</g>`;
       },
       foam(pts) { return SHAPES.map(p => `<polygon points="${pts(p)}" fill="none" stroke="#fff" stroke-width="46" stroke-linejoin="round"/>`).join(""); },
+      // הצל הרך מתחת ליבשה. פעם הוא היה מסנן טשטוש (feGaussianBlur) על כל המפה, והאייפון חישב אותו מחדש
+      // בכל פעם שצייר חלק מהמפה. עכשיו מציירים אותו פעם אחת בקטן, מטשטשים ומגדילים: נראה אותו דבר.
+      shadow() { return `<canvas class="map-shadow" id="mapShadow" width="${Math.ceil(W / 3)}" height="${Math.ceil(H / 3)}" style="width:${Math.ceil(W / 3) * 3}px;height:${Math.ceil(H / 3) * 3}px" aria-hidden="true"></canvas>`; },
+      paintShadow(cv) {
+        if (!cv || !cv.getContext) return;
+        const k = 1 / 3, w = cv.width, h = cv.height, g = cv.getContext("2d");
+        g.setTransform(k, 0, 0, k, 0, 0); g.translate(16, 30);
+        g.fillStyle = g.strokeStyle = "rgba(10,40,90,.45)"; g.lineWidth = 34; g.lineJoin = "round";
+        SHAPES.forEach(poly => {
+          g.beginPath(); poly.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath();
+          g.fill(); g.stroke();
+        });
+        // טשטוש גאוסיאני (סטיית תקן 9 בגודל המלא = 3 בקטן), בקירוב של שלושה מעברי ממוצע. הצבע אחיד, אז מטשטשים רק את השקיפות
+        const img = g.getImageData(0, 0, w, h), d = img.data, n = w * h;
+        let a = new Float32Array(n), b = new Float32Array(n);
+        for (let i = 0; i < n; i++) a[i] = d[i * 4 + 3];
+        const pass = (src, dst, r, horiz) => {
+          const len = horiz ? w : h, lines = horiz ? h : w, st = horiz ? 1 : w, ls = horiz ? w : 1, inv = 1 / (2 * r + 1);
+          for (let l = 0; l < lines; l++) {
+            const o = l * ls;
+            let acc = 0;
+            for (let i = -r; i <= r; i++) acc += src[o + Math.min(len - 1, Math.max(0, i)) * st];
+            for (let i = 0; i < len; i++) {
+              dst[o + i * st] = acc * inv;
+              acc += src[o + Math.min(len - 1, i + r + 1) * st] - src[o + Math.max(0, i - r) * st];
+            }
+          }
+        };
+        [2, 3, 3].forEach(r => { pass(a, b, r, true); pass(b, a, r, false); });
+        for (let i = 0; i < n; i++) { d[i * 4] = 10; d[i * 4 + 1] = 40; d[i * 4 + 2] = 90; d[i * 4 + 3] = a[i]; }
+        g.putImageData(img, 0, 0);
+      },
       back(pts) {
         return `
-          <g filter="url(#soft)" transform="translate(16 30)">${SHAPES.map(p => `<polygon points="${pts(p)}" fill="rgba(10,40,90,.45)" stroke="rgba(10,40,90,.45)" stroke-width="34" stroke-linejoin="round"/>`).join("")}</g>
           <g transform="translate(0 16)">${SHAPES.map(p => `<polygon points="${pts(p)}" fill="#b98546" stroke="#b98546" stroke-width="34" stroke-linejoin="round"/>`).join("")}</g>`;
       },
-      // כל ניצוץ הוא ציור קטן משלו, וכך ההבהוב שלו לא מכריח לצייר מחדש את המפה
+      // כל ניצוץ הוא ציור קטן משלו, וכך ההבהוב שלו לא מכריח לצייר מחדש את המפה.
+      // מה שמהבהב הוא העטיפה <i> ולא ה-svg עצמו: את העטיפה הדפדפן מזיז בכרטיס המסך, בלי לחשב את הדף בכל פריים
       sparks() {
-        return `<div class="map-sparks">${SPARKS.map(([x, y], i) => `<svg class="spark" style="left:${x - 7}px;top:${y - 7}px;animation-delay:${i * .37}s" width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"><path d="M0 -7 L2 -2 L7 0 L2 2 L0 7 L-2 2 L-7 0 L-2 -2 Z" fill="#fff"/></svg>`).join("")}</div>`;
+        return `<div class="map-sparks">${SPARKS.map(([x, y], i) => `<i class="spark" style="left:${x - 7}px;top:${y - 7}px;animation-delay:${i * .37}s"><svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"><path d="M0 -7 L2 -2 L7 0 L2 2 L0 7 L-2 2 L-7 0 L-2 -2 Z" fill="#fff"/></svg></i>`).join("")}</div>`;
       },
       front() { return HILLS.map(hill).join("") + TREES.map(tree).join(""); },
       cloudShadows() { return `<div class="cloud-shadows">${CLOUDS.map(([x, y, k], i) => cloud("cloud-sh", x + 40, y + 160, k, i)).join("")}</div>`; },
@@ -1564,6 +1619,22 @@
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 2600);
   }
+
+  // 💬 דיון על השאלה + "יש כאן טעות?" (js/discuss.js). מופיע אחרי שעונים, בכל מקום שיש בו שאלה.
+  function discussRow(el, q) {
+    if (!el || !window.TeireDiscuss) return;
+    TeireDiscuss.mount(el, q);
+    const r = document.createElement("button");
+    r.type = "button"; r.className = "report-link"; r.textContent = "🚩 יש כאן טעות?";
+    r.onclick = () => TeireDiscuss.open(q, { error: true });
+    el.appendChild(r);
+  }
+  if (window.TeireDiscuss) TeireDiscuss.setup({
+    // השם שהשחקן בחר, והמזהה הסודי שלו (נוצר בפעם הראשונה ונשמר רק במכשיר)
+    who() { if (!player.secret) { ensureSecret(); savePlayer(); } return { name: player.name, secret: player.secret }; },
+    toast: t => toast(t),
+  });
+  const discussList = (el, items) => { if (el && window.TeireDiscuss) TeireDiscuss.mountList(el, items); };
 
   // ---------- שאלון כללי ----------
   // items: [{ question, answers, correct, source, prompt, reward, explain }]
@@ -1608,29 +1679,10 @@
           ${q.quote ? `<div class="quote">«${esc(q.quote)}»</div>` : ""}
           ${q.source ? `<div class="small muted" style="margin-top:10px">מקור: ${esc(q.source)}</div>` : ""}
           <button class="btn big-btn" id="next">${last ? "לסיום" : "לשאלה הבאה"}</button>
-          <div class="report-row"><button class="report-link" id="rep">🚩 לדווח שהתשובה לא נכונה</button></div>
-          <div id="repbox"></div>`;
+          <div class="report-row" id="discuss"></div>`;
         document.getElementById("next").onclick = () => { if (last) { window.scrollTo(0, 0); onDone(score, items.length, coins); } else { idx++; show(); } };
         revealNext(document.getElementById("next"));
-        document.getElementById("rep").onclick = () => {
-          document.getElementById("repbox").innerHTML = `
-            <div class="report-box">
-              <textarea id="repwhy" rows="2" maxlength="400" placeholder="מה לא נכון? (לא חובה)"></textarea>
-              <button class="btn ghost small" id="repsend">שליחה</button>
-            </div>`;
-          document.getElementById("repsend").onclick = async () => {
-            const btn = document.getElementById("repsend");
-            btn.disabled = true;
-            const reason = document.getElementById("repwhy").value.trim() || null;
-            try {
-              await db.report({ place: q.place || "", question: q.question, qkey: (q.place || "") + "|" + q.question, reason });
-              document.getElementById("repbox").innerHTML = `<div class="notice ok small">תודה! נבדוק את השאלה.</div>`;
-            } catch (e) {
-              btn.disabled = false;
-              toast("לא הצלחנו לשלוח את הדיווח, נסו שוב");
-            }
-          };
-        };
+        discussRow(document.getElementById("discuss"), q);
       });
     }
     show();
@@ -1895,7 +1947,7 @@
     let pool = [];
     try { pool = await db.approved(); } catch (e) { /* נשתמש בשאלות של החכמים */ }
     pool = pool.concat(...Sages.SAGES.map(s => s.quest));
-    const makeQuestions = () => db.shuffle(pool).slice(0, 5).map(q => ({ question: q.question, answers: q.answers, correct: q.correct, source: q.source || "" }));
+    const makeQuestions = () => db.shuffle(pool).slice(0, 5).map(q => ({ question: q.question, answers: q.answers, correct: q.correct, source: q.source || "", place: q.place || "" }));
     const soul = player.activeSoul && Sages.byId(player.activeSoul);
     // מזהה לכל לשונית, כדי ששתי לשוניות באותו דפדפן ייחשבו שני שחקנים
     let tab = null;
@@ -2027,6 +2079,7 @@
             <a class="btn ghost" href="#/b/${L.id}">חזרה ל${L.name}</a>
           </div>
         </div>`;
+      discussList(app.querySelector(".result"), questions.slice(0, qi + 1));
       stopDuel();
     }
 
@@ -2180,7 +2233,7 @@
     setTab("map");
     const best = (player.best || {})[key] || 0;
     app.innerHTML = `
-      <div class="place-hero" style="--c:${key === "race" ? "#dc2626" : key === "piano" ? "#7c3aed" : "#db2777"}">
+      <div class="place-hero" style="--c:${key === "race" ? "#dc2626" : key === "piano" ? "#7c3aed" : key === "kdima" ? "#ea580c" : "#db2777"}">
         <div class="place-icon">${icon}</div><h1>${title}</h1>
         <p>השיא שלכם: ${best}</p>
       </div>
@@ -2207,7 +2260,7 @@
       <div class="row center-row"><button class="btn gold" id="again">שוב</button><a class="btn ghost" href="${gameExitHash()}">חזרה</a></div>
     </div>`;
   }
-  const GAME_TITLES = { swipe: "אתגר המקורות", race: "מרוץ המקורות", duel: "דו-קרב", "piano-q": "היכל הנגינה · שאלות", "piano-p": "היכל הנגינה · נגינה" };
+  const GAME_TITLES = { swipe: "אתגר המקורות", race: "מרוץ המקורות", duel: "דו-קרב", "piano-q": "היכל הנגינה · שאלות", "piano-p": "היכל הנגינה · נגינה", "kdima-t": "סדר הברכות · סדר השולחן", "kdima-f": "סדר הברכות · המקרר", "kdima-q": "סדר הברכות · מי ראשון?" };
   async function loadTop10(key, score) {
     const box = document.getElementById("top10");
     if (!box) return;
@@ -2282,6 +2335,66 @@
     game = { stop() { g.stop(); if (window.Music && Music.duck) Music.duck(false); } };
   }
 
+  // ---- היכל סדר הברכות: על מה מברכים קודם (content/kdima.js, js/kdima.js) ----
+  const KDIMA_MODES = [
+    { id: "t", icon: "🍽️", name: "סדר השולחן", text: "מקישים על המאכלים לפי הסדר שבו מברכים. 4 שלבים" },
+    { id: "f", icon: "🧊", name: "המקרר", text: "מוציאים לפי הסדר, כמה שיותר נגד השעון" },
+    { id: "q", icon: "⚡", name: "מי ראשון?", text: "שני מאכלים: מקישים מהר על מה שמברכים קודם" },
+  ];
+  function viewKdima() {
+    if (!player.name) return viewOnboarding();
+    const K = window.TEIRE_KDIMA;
+    let mode = player.kdimaMode || "t", stage = 1;
+    const reached = Math.max(1, Math.min(4, player.kdimaStage || 1));
+    const extra = `
+      <h3 style="margin:14px 0 6px">איזה משחק?</h3>
+      <div class="piano-pick">${KDIMA_MODES.map(m => `<button class="piano-opt" data-mode="${m.id}"><span>${m.icon}</span><b>${m.name}</b><small>${m.text}</small></button>`).join("")}</div>
+      <div id="kstages" ${reached > 1 ? "" : "hidden"}>
+        <h3 style="margin:14px 0 6px">מאיזה שלב?</h3>
+        <div class="piano-pick">${K.STAGES.filter(st => st.id <= reached).map(st => `<button class="piano-opt" data-stage="${st.id}"><span>${st.icon}</span><b>שלב ${st.id}: ${st.name}</b><small>${st.text}</small></button>`).join("")}</div>
+      </div>
+      <p class="tiny muted">לפי שולחן ערוך אורח חיים סימן רי"א והמשנה ברורה שם (מנהג אשכנז). כשכמה מאכלים לפניך ורוצים לאכול מכולם. לפי מרן המחבר, כשהברכות שונות אפשר להקדים איזה שרוצים. לימוד בלבד: למעשה שואלים רב.</p>`;
+    gameIntro("kdima", "היכל סדר הברכות", "🍽️", "יש לפניכם כמה מאכלים? על מה מברכים <b>קודם</b>? המוציא, מזונות, הגפן, שבעת המינים, העץ, האדמה ושהכל, ומה קורה כשמשהו <b>חביב</b> עליכם או כשיש רק <b>חצי</b> פרי. כל סדר נכון מתקן ניצוץ קדושה ✨ ונותן ⚡ אנרגיה.", () => playKdima(mode, stage), extra);
+    const sync = () => {
+      app.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+      app.querySelectorAll("[data-stage]").forEach(b => b.classList.toggle("on", +b.dataset.stage === stage));
+      const ks = document.getElementById("kstages"); if (ks) ks.hidden = mode !== "t" || reached < 2;
+      const hero = app.querySelector(".place-hero p"); if (hero) hero.textContent = `השיא שלכם ב${KDIMA_MODES.find(m => m.id === mode).name}: ${(player.best || {})["kdima-" + mode] || 0}`;
+    };
+    app.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { mode = b.dataset.mode; player.kdimaMode = mode; savePlayer(); sync(); });
+    app.querySelectorAll("[data-stage]").forEach(b => b.onclick = () => { stage = +b.dataset.stage; sync(); });
+    sync();
+  }
+  function playKdima(mode, stage) {
+    stopGame();
+    app.innerHTML = `<div id="kgame"></div>${backToTorah}`;
+    const g = window.TeireKdima.start(document.getElementById("kgame"), {
+      mode, stage, esc,
+      onStage(st) { if (st > (player.kdimaStage || 1)) { player.kdimaStage = st; savePlayer(); } },
+      onSpark() {
+        player.sparks = (player.sparks || 0) + 1;
+        Food.setEnergy(player, Food.energy(player) + 5);
+        if (player.sparks % 10 === 0) { player.coins += 20; confetti(); toast(`🌟 ${player.sparks} ניצוצות קדושה! מתנה: 20🪙`); }
+        savePlayer(); refreshMe();
+      },
+      onEnd(score) {
+        stopGame();
+        const key = "kdima-" + mode;
+        app.innerHTML = gameOver(key, score, mode === "t" ? 3 : 1) + backToTorah;
+        document.querySelector(".result .big").insertAdjacentHTML("afterend", `<p class="muted">${KDIMA_MODES.find(m => m.id === mode).icon} ${KDIMA_MODES.find(m => m.id === mode).name} · ✨ ${player.sparks || 0} ניצוצות קדושה</p>`);
+        document.getElementById("again").onclick = () => playKdima(mode, stage);
+        // כל סדר הברכות בשורה, והמצלמה עוברת עליהם
+        const box = document.createElement("div");
+        document.querySelector(".result").before(box);
+        const show = window.TeireKdima.showcase(box, esc);
+        game = { stop() { show.stop(); } };
+      },
+    });
+    game = { stop() { g.stop(); } };
+  }
+  // משפט מאתגר המקורות או מהמרוץ, בצורה שהדיון מבין: השאלה היא המשפט, והתשובה היא המקור הנכון
+  const challengeQ = item => ({ place: "challenge", question: item.text, right: item.right });
+
   // ---- אתגר המקורות: משפט רץ אליכם, 5 שניות להחליק לצד של המקור הנכון ----
   function viewSwipe() {
     if (!player.name) return viewOnboarding();
@@ -2333,6 +2446,7 @@
     function end() {
       stopGame();
       app.innerHTML = gameOver("swipe", score, 3) + backToTorah;
+      discussList(app.querySelector(".result"), deck.slice(0, i).map(challengeQ));
       document.getElementById("again").onclick = playSwipe;
     }
     offKeys = sideInput(arena, s => answer(s));
@@ -2409,6 +2523,9 @@
       }
       player.raceTrack = n; savePlayer(); viewRace();
     });
+    // אימון קצר שמלמד לנהוג, לבחור מקור, טורבו ורמפה
+    document.getElementById("go").insertAdjacentHTML("afterend", `<button class="btn ghost race-tut-btn" id="tutrace">🎓 אימון: איך משחקים</button>`);
+    document.getElementById("tutrace").onclick = () => playRace(true);
     app.querySelectorAll("[data-prev]").forEach(cv => TeireRace.preview(cv, CARS.find(c => c.id === cv.dataset.prev).look));
     app.querySelectorAll(".garage-car").forEach(b => b.onclick = () => {
       const c = CARS.find(x => x.id === b.dataset.car);
@@ -2470,14 +2587,35 @@
     return sync;
   }
   // המשחק עצמו מצויר ב-js/race.js; כאן רק בונים את הדף ומעדכנים את הטקסטים
-  function playRace() {
+  // ההדרכה האינטראקטיבית של המרוץ: מה כתוב בכל שלב, ואיזה כפתור בג'ויסטיק מהבהב
+  const RACE_TUTOR = {
+    left: { text: "👋 ברוך הבא לאימון! קודם נלמד לנהוג. הזז את הכדור הצהוב שמאלה, או לחץ על הכפתור ◀", hint: "left" },
+    right: { text: "מעולה! עכשיו ימינה: הזז את הכדור ימינה או לחץ ▶", hint: "right" },
+    mid: { text: "יופי! ועכשיו חזרה לאמצע: לחץ ◀ פעם אחת", hint: "left" },
+    swipe: { text: "👆 עוד דרך לנהוג: החלק את האצבע על הכביש, או הקש על הצד שאליו רוצים לעבור. נסה עכשיו! (במחשב: החצים במקלדת)", hint: "road" },
+    gate: { text: "🚧 עכשיו שאלה! למעלה כתוב משפט, ובשער יש שני שלטים. עבור לנתיב של המקור הנכון לפני שמגיעים לשער" },
+    gateDrive: { text: "⬇️ עבור לנתיב של השלט עם המקור הנכון!", short: true },
+    gateRetry: { text: "לא נורא, באימון אין התרסקות. נסה שוב! במרוץ עצמו טעות, או להישאר באמצע, זו התרסקות" },
+    gateOk: { text: "✅ נכון! עברת את השער" },
+    turbo: { text: "🔥 זה טורבו! כל 4 תשובות נכונות ברצף: קפיצת מהירות ונקודת בונוס" },
+    ramp: { text: "🛫 ועכשיו רמפה! המכונית תעוף ותיכנס לתא הנהג. שם יופיעו המקורות: הטה את הכדור לצד של המקור הנכון ותנחת עליו" },
+    rampDrive: { text: "🛫 רמפה! המכונית תקפוץ לבד", short: true },
+    cockpit: { text: "👈👉 הטה את הכדור לצד של המקור הנכון!", short: true, hint: "joy" },
+    rampRetry: { text: "כמעט! עוד רמפה: הטה את הכדור לצד של המקור הנכון" },
+    rampOk: { text: "🎯 נחיתה מושלמת! ברמפה נחיתה נכונה שווה 3 נקודות" },
+    go: { text: "🏆 אתה מוכן! במרוץ האמיתי טעות אחת זו התרסקות. בהצלחה!", go: true },
+  };
+  function playRace(again) {
     stopGame();
     const car0 = raceCar(), world = raceTrack(), stages = raceStages();
+    // בפעם הראשונה (או כשמבקשים) מתחילים באימון קצר
+    const tutorial = again === true || !player.raceTut;
     app.innerHTML = `
       <div class="race" id="race">
-        <div class="race-q" id="rq">מתכוננים לזינוק...</div>
         <div class="track" id="track">
           <canvas id="rc" aria-label="כביש המרוץ"></canvas>
+          <div class="race-top"><div class="race-q ${tutorial ? "hide" : ""}" id="rq">מתכוננים לזינוק...</div>
+            <div class="race-tutor" id="tutor" hidden><p id="tutt"></p><div class="tutor-btns"><button class="btn gold" id="tutgo" hidden>🏁 יוצאים למרוץ!</button><button class="tutor-skip" id="tutskip">דלג על האימון ▸</button></div></div></div>
           <div class="tap-zone left" data-side="left"></div><div class="tap-zone right" data-side="right"></div>
           <div class="hud-l"><div><span>מקום</span><b id="hpos">5/5</b></div><div><span>הקפה</span><b id="hdist">0%</b></div></div>
           <div class="hud-r"><div class="hud-spd"><b id="hspd">0</b><span>קמ״ש</span></div><div class="hud-time" id="htime">⏱ 00:00.00</div></div>
@@ -2499,15 +2637,22 @@
     let joySync = null;
     // בעיר הלילה מד המהירות העגול מצויר על הכביש עצמו
     track.classList.toggle("night", world.theme === "city");
-    // מגללים כך שהשאלה בראש המסך (אחרי לחיצה על "מתחילים" הדף נשאר גלול למטה)
-    $("race").scrollIntoView({ block: "start" });
+    // מגללים כך שהכביש מתחיל מתחת לסרגל העליון (באייפון הסרגל גבוה יותר בגלל השעון והסוללה)
+    const bar = document.querySelector(".topbar"), barH = bar ? bar.getBoundingClientRect().height : 0;
+    window.scrollTo(0, Math.max(0, $("race").getBoundingClientRect().top + window.scrollY - barH - 6));
     let banT = 0, lastHud = "", hudLast = {};
+    const seenItems = []; // המשפטים שהופיעו במרוץ, לדיון בסוף
     if (window.Music && Music.duck) Music.duck(true);
     const r = TeireRace.start({
       root: track, look: car0.look, boost: car0.boost, shield: car0.shield, decks: stages.map(st => db.shuffle(st.items)), theme: world.theme, speed: world.speed, driver: { name: player.name }, sidesFor,
+      tutorial,
       ui: {
-        question(item, sides) {
-          $("rq").textContent = item ? "\"" + item.text + "\"" : "🔥 טורבו!";
+        question(item, sides, mode) {
+          if (item && $("tutor").hidden && !seenItems.includes(item)) seenItems.push(item);
+          $("rq").textContent = item ? "\"" + item.text + "\"" : mode === "ready" ? "מתכוננים לזינוק..." : "🔥 טורבו!";
+          // באימון, בין השערים, לוח השאלה מוסתר כדי שיהיה מקום להסבר
+          $("rq").classList.toggle("hide", !item && mode !== "ready" && !$("tutor").hidden);
+          $("rq").classList.toggle("long", !!item && item.text.length > 34);
           $("ll").textContent = sides ? sides.left : ""; $("lr").textContent = sides ? sides.right : "";
           // מקור ארוך: אות קטנה יותר, כדי שכל המקור ייראה
           $("ll").classList.toggle("long", !!sides && sides.left.length > 18);
@@ -2521,6 +2666,20 @@
           clearTimeout(banT); banT = setTimeout(() => { ban.className = "race-banner"; }, kind === "count" || kind === "go" ? 800 : 1500);
         },
         toast,
+        tutor(step) {
+          const box = $("tutor"), joy = $("joy"), info = step && RACE_TUTOR[step];
+          box.hidden = !info;
+          track.classList.toggle("tut", !!info);
+          joy.classList.remove("hint-left", "hint-right", "hint-road", "hint-joy");
+          track.classList.remove("hint-road");
+          if (!info) return;
+          $("tutt").textContent = info.text;
+          box.classList.remove("pop"); void box.offsetWidth; box.classList.add("pop");
+          if (info.hint) (info.hint === "road" ? track : joy).classList.add("hint-" + info.hint);
+          $("tutgo").hidden = !info.go;
+          $("tutskip").hidden = !!info.go || !!info.short;
+          box.classList.toggle("short", !!info.short);
+        },
         stage(i) {
           const st = stages[i];
           $("jstage").textContent = `${st.icon} ${st.name}`;
@@ -2551,6 +2710,7 @@
           if (next && passed >= RACE_UNLOCK && !nextWasOpen) player.raceTracks = next.n;
           savePlayer();
           app.innerHTML = gameOver("race", score, world.coins) + backToTorah;
+          discussList(app.querySelector(".result"), seenItems.map(challengeQ));
           if (next && !nextWasOpen && raceOpen(next.n)) {
             document.querySelector(".result h2").insertAdjacentHTML("afterend", `<p class="notice ok">🔓 נפתח מסלול חדש: ${next.icon} ${next.name}! <a href="#/race" id="gonext">לעבור אליו</a></p>`);
             document.getElementById("gonext").onclick = () => { player.raceTrack = next.n; savePlayer(); };
@@ -2564,6 +2724,10 @@
     snd.addEventListener("pointerup", e => { e.stopPropagation(); r.toggleSound(); renderSnd(); });
     const offKeys = sideInput(track, s => r.steer(s));
     joySync = joystick($("joy"), r);
+    // כל מגע במשחק "מעיר" את הצלילים (באייפון הם נעצרים אחרי שיחה או מעבר לאפליקציה אחרת)
+    $("race").addEventListener("pointerdown", () => r.wakeSound(), true);
+    const startRace = e => { e.stopPropagation(); player.raceTut = true; savePlayer(); r.begin(); };
+    ["tutgo", "tutskip"].forEach(id => { $(id).addEventListener("pointerdown", e => e.stopPropagation()); $(id).addEventListener("pointerup", e => e.stopPropagation()); $(id).addEventListener("click", startRace); });
     game = { stop() { r.stop(); offKeys(); clearTimeout(banT); if (window.Music && Music.duck) Music.duck(false); } };
   }
 
@@ -3090,6 +3254,57 @@
       } catch (e) { toast("לא הצלחנו לסגור את הדיווחים, נסו שוב"); }
     });
   }
+  // 💬 דיונים: תגובות שמחכות לאישור, דיווחי "יש כאן טעות" שעוד לא טופלו, והתגובות האחרונות
+  let discussTab = "pending";
+  async function loadDiscuss() {
+    const box = document.getElementById("zlist");
+    if (!box) return;
+    const D = db.discuss;
+    let rows, premod = true;
+    try { [rows, premod] = await Promise.all([D.adminList(discussTab), D.premod()]); } catch (e) {
+      box.innerHTML = e.notReady ? `<div class="card small">כדי להפעיל את הדיונים, מריצים פעם אחת את <b>supabase/update-13.sql</b> ב-Supabase (SQL Editor). עד אז "יש כאן טעות?" נשלח לרשימת הדיווחים למטה.</div>` : errorBox(e);
+      return;
+    }
+    const tabs = [["pending", "⏳ מחכות לאישור"], ["errors", "🚩 טעויות פתוחות"], ["recent", "🕑 אחרונות"]];
+    const HELD = { link: "קישור", email: "אימייל", phone: "טלפון", words: "מילה לא יפה", spam: "תווים חוזרים" };
+    const statusName = { pending: "⏳ מחכה", visible: "✅ מופיעה", hidden: "🙈 מוסתרת" };
+    box.innerHTML = `<div class="card">
+      <label class="row dz-premod"><input type="checkbox" id="premod" ${premod ? "checked" : ""}> כל תגובה מחכה לאישור שלי לפני שהיא מופיעה (מומלץ באתר לילדים)</label>
+      <p class="small muted" style="margin:4px 0 0">תגובה עם קישור, טלפון, אימייל או מילה לא יפה מחכה לאישור תמיד. 3 סימוני "לא בסדר" מחזירים תגובה להמתנה.</p>
+      <div class="row" style="margin-top:8px">${tabs.map(([id, name]) => `<button class="btn ${discussTab === id ? "" : "ghost"} small-btn" data-ztab="${id}">${name}</button>`).join("")}</div>
+    </div>
+    ${rows.map(c => `<div class="card dz-admin ${c.kind === "error" ? "err" : ""}" data-zid="${esc(c.id)}">
+      <div class="small muted">${c.kind === "error" ? "🚩 דיווח טעות" : "💬 תגובה"} · ${statusName[c.status] || ""}${c.place && placeById(c.place) ? " · " + esc(placeById(c.place).name) : ""}${c.flags ? ` · ⚑ ${c.flags} סימונים` : ""}${c.auto_held ? ` · נעצרה בגלל: ${HELD[c.auto_held] || esc(c.auto_held)}` : ""}</div>
+      <div class="dz-q" data-noi18n>${esc(c.question)}</div>
+      <div><b>${c.is_team ? "✅ " : ""}${esc(c.name)}:</b> <span data-noi18n>${esc(c.body)}</span></div>
+      <div class="row" style="margin-top:8px">
+        ${c.status !== "visible" ? `<button class="btn good small-btn" data-zact="show">אישור</button>` : `<button class="btn ghost small-btn" data-zact="hide">הסתרה</button>`}
+        ${c.kind === "error" && !c.resolved ? `<button class="btn ghost small-btn" data-zact="resolve">✓ טיפלתי</button>` : ""}
+        <button class="btn ghost small-btn" data-zact="open">💬 לדיון ולענות</button>
+        ${c.is_team ? "" : `<button class="btn ghost small-btn" data-zact="block">⛔ חסימת הכותב</button>`}
+        <button class="btn bad small-btn" data-zact="del">מחיקה</button>
+      </div>
+    </div>`).join("") || `<div class="card muted center">${discussTab === "pending" ? "אין תגובות שמחכות 👍" : discussTab === "errors" ? "אין דיווחי טעות פתוחים 👍" : "עוד אין תגובות"}</div>`}`;
+    box.querySelector("#premod").onchange = async ev => {
+      try { await D.setPremod(ev.target.checked); toast(ev.target.checked ? "מעכשיו כל תגובה מחכה לאישור" : "מעכשיו תגובות נקיות מופיעות מיד"); }
+      catch (e) { ev.target.checked = !ev.target.checked; toast("לא הצלחנו לשמור, נסו שוב"); }
+    };
+    box.querySelectorAll("[data-ztab]").forEach(b => b.onclick = () => { discussTab = b.dataset.ztab; loadDiscuss(); });
+    box.querySelectorAll("[data-zact]").forEach(btn => btn.onclick = async () => {
+      const card = btn.closest("[data-zid]"), id = Number(card.dataset.zid), c = rows.find(x => x.id === id), act = btn.dataset.zact;
+      if (act === "open") return TeireDiscuss.open({ question: c.question, place: c.place }, { focus: true });
+      if ((act === "del" || act === "block") && !btn.dataset.sure) { btn.dataset.sure = "1"; btn.textContent = "בטוח? לחצו שוב"; btn.classList.add("bad"); return; }
+      card.querySelectorAll("button").forEach(b => b.disabled = true);
+      try {
+        if (act === "show") await D.setStatus(id, "visible");
+        else if (act === "hide") await D.setStatus(id, "hidden");
+        else if (act === "resolve") await D.resolve(id);
+        else if (act === "block") await D.block(id);
+        else if (act === "del") await D.remove(id);
+        loadDiscuss();
+      } catch (e) { card.insertAdjacentHTML("beforeend", errorBox(e)); }
+    });
+  }
   // מי משחק מאנדרואיד ומי מאייפון, כדי לבחור חברים שיעזרו לבדוק את אפליקציית האנדרואיד
   async function loadDevices() {
     const box = document.getElementById("dlist");
@@ -3126,6 +3341,8 @@
         <button class="btn ghost" id="logout">יציאה</button>
       </div>
       <div id="plist"><p class="muted">טוען...</p></div>
+      <h2 style="margin:18px 0 8px">💬 דיונים על שאלות</h2>
+      <div id="zlist"><p class="muted">טוען...</p></div>
       <h2 style="margin:18px 0 8px">📱 שחקנים לפי טלפון</h2>
       <div id="dlist"><p class="muted">טוען...</p></div>
       <h2 style="margin:18px 0 8px">🚩 דיווחים על תשובות</h2>
@@ -3136,6 +3353,7 @@
     document.getElementById("showapproved").onclick = showApproved;
 
     loadReports();
+    loadDiscuss();
     loadDevices();
     let list;
     try { list = await db.pending(); } catch (e) { document.getElementById("plist").innerHTML = errorBox(e); return; }
@@ -3419,7 +3637,7 @@
   // איזו מוזיקה מתנגנת בכל מקום באתר
   function moodFor(page, arg) {
     if (page === "debate") return arg ? "dark" : "study";
-    if (page === "swipe" || page === "race" || page === "duel" || page === "olama") return "upbeat";
+    if (page === "swipe" || page === "race" || page === "duel" || page === "olama" || page === "kdima") return "upbeat";
     if ((page === "town" || page === "b") && (arg === "tzfat" || arg === "meron")) return "mystic";
     if (page === "town" && arg === "jerusalem") return "jerusalem";
     if (page === "town" && arg === "parasha") return "study";
@@ -3433,7 +3651,7 @@
     const h = location.hash.replace(/^#\/?/, "");
     const [page, arg] = h.split("/");
     // משחקים (מירוץ, החלפה, ויכוח): שומרים את המקום שממנו נכנסו, כדי לחזור אליו
-    if (!["swipe", "race", "debate", "piano"].includes(page)) { try { sessionStorage.setItem("teire.returnTo", location.hash || "#/"); } catch (e) { /* ignore */ } }
+    if (!["swipe", "race", "debate", "piano", "kdima"].includes(page)) { try { sessionStorage.setItem("teire.returnTo", location.hash || "#/"); } catch (e) { /* ignore */ } }
     stopCity();
     stopDuel();
     stopGame();
@@ -3462,6 +3680,7 @@
     if (page === "swipe") return viewSwipe();
     if (page === "race") return viewRace();
     if (page === "piano") return viewPiano();
+    if (page === "kdima") return viewKdima();
     if (page === "debate") return viewDebate(arg);
     if (page === "learn") return viewLearn(arg);
     if (page === "review") return viewReview();

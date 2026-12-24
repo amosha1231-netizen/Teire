@@ -261,7 +261,7 @@ body.in-city main { max-width: none; padding: 0; }
 .city-hint { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); background: rgba(31,41,55,.82); color: #fff; padding: 8px 16px; border-radius: 99px; font-size: .9rem; white-space: nowrap; transition: opacity .4s; pointer-events: none; }
 .city-hint.hide { opacity: 0; }
 .soul-chip { position: absolute; top: 10px; left: 10px; background: #fff; border: 2px solid var(--gold); color: #7a4b00; font-weight: 800; font-size: .85rem; padding: 5px 12px; border-radius: 99px; text-decoration: none; box-shadow: 0 3px 0 rgba(0,0,0,.15); z-index: 5; }
-.toast { position: fixed; top: 90px; left: 50%; transform: translateX(-50%); background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 14px; z-index: 60; font-weight: 500; max-width: 90vw; text-align: center; animation: pop .3s ease; }
+.toast { position: fixed; top: calc(80px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 14px; z-index: 60; font-weight: 500; max-width: 90vw; text-align: center; animation: pop .3s ease; }
 
 /* חכמים */
 .guide-face.svg { overflow: hidden; display: grid; place-items: start center; }
@@ -352,8 +352,9 @@ body.shabbat { background: linear-gradient(180deg, #1e2a52, #3b2f6b); }
   box-shadow: 0 3px 0 #8b5a2b;
 }
 .area-spot { width: 170px; }
-.area-icon { font-size: 2.6rem; filter: drop-shadow(0 0 10px #fff3a0); animation: shimmer 2.4s ease-in-out infinite; }
-@keyframes shimmer { 50% { transform: scale(1.12); filter: drop-shadow(0 0 18px #ffe066); } }
+/* הזוהר קבוע והסמל פועם בגודל בלבד: הנפשה של filter מכריחה לצייר את הסמל מחדש בכל פריים */
+.area-icon { font-size: 2.6rem; filter: drop-shadow(0 0 13px #ffec80); animation: shimmer 2.4s ease-in-out infinite; }
+@keyframes shimmer { 50% { transform: scale(1.12); } }
 .mikdash-glow { animation: glowpulse 3s ease-in-out infinite; }
 @keyframes glowpulse { 50% { opacity: .65; } }
 .exit-spot .bld-name { background: #16a34a; color: #fff; }
@@ -432,7 +433,30 @@ body.shabbat .music-btn { display: none; }
 .garage-car { min-width: 110px; }
 .garage-car.on { background: #dcfce7; border-color: #16a34a; }
 .race .arena-top { position: static; margin-bottom: 8px; gap: 6px; flex-wrap: wrap; }
-.race-q { background: #fff7d6; color: #3b2a00; border-radius: 16px; padding: 12px; text-align: center; font-weight: 800; font-size: 1.15rem; margin-bottom: 8px; box-shadow: 0 4px 0 rgba(0,0,0,.12); min-height: 2.6em; }
+/* השאלה: לוח גדול בתוך הכביש, מתחת למחוונים, כדי שתמיד תיראה יחד עם השלטים */
+.race-top { position: absolute; z-index: 4; top: 78px; left: 50%; transform: translateX(-50%); width: min(94%, 620px); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; direction: rtl; }
+.race-q { width: 100%; background: rgba(255,247,214,.96); color: #2a1d00; border: 3px solid #f59e0b; border-radius: 16px; padding: 10px 14px; text-align: center; font-weight: 800; font-size: 1.45rem; line-height: 1.3; box-shadow: 0 5px 0 rgba(0,0,0,.25), 0 8px 18px rgba(0,0,0,.25); }
+.race-q.long { font-size: 1.2rem; }
+.race-q.hide { display: none; }
+.track.cockpit .race-q { border-color: #facc15; box-shadow: 0 0 0 4px rgba(250,204,21,.4), 0 8px 18px rgba(0,0,0,.35); }
+/* האימון: בועת הסבר, וכפתור מהבהב בג'ויסטיק */
+.race-tutor { width: 100%; background: rgba(17,24,39,.9); color: #fff; border: 2px solid #38bdf8; border-radius: 14px; padding: 10px 12px; text-align: center; font-weight: 700; font-size: 1.02rem; line-height: 1.4; box-shadow: 0 6px 16px rgba(0,0,0,.35); }
+.race-tutor[hidden] { display: none; }
+.race-tutor p { margin: 0; }
+.race-tutor.short { padding: 6px 10px; font-size: .95rem; background: rgba(17,24,39,.78); }
+.race-tutor.pop { animation: popup .3s ease; }
+.tutor-btns { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+.tutor-btns button { pointer-events: auto; }
+.tutor-btns button[hidden] { display: none; }
+.tutor-skip { background: transparent; border: 1px solid rgba(255,255,255,.5); color: #e5e7eb; border-radius: 99px; padding: 4px 12px; font: inherit; font-size: .8rem; cursor: pointer; }
+.track.tut .race-banner { display: none; }
+.joy-pad.hint-left .joy-btn[data-joy="left"], .joy-pad.hint-right .joy-btn[data-joy="right"] { animation: tutPulse .7s infinite alternate; }
+.joy-pad.hint-joy .joy-btn { animation: tutPulse .7s infinite alternate; }
+.joy-pad.hint-left .joy-knob, .joy-pad.hint-right .joy-knob, .joy-pad.hint-joy .joy-knob { box-shadow: 0 6px 0 rgba(0,0,0,.35), 0 0 0 4px rgba(56,189,248,.8), 0 0 18px rgba(56,189,248,.8); }
+.track.hint-road::after { content: "👆"; position: absolute; z-index: 3; bottom: 26%; left: 50%; font-size: 2.6rem; pointer-events: none; animation: tutSwipe 1.4s ease-in-out infinite; }
+@keyframes tutPulse { to { transform: scale(1.18); box-shadow: 0 0 0 6px rgba(56,189,248,.7), 0 0 20px rgba(56,189,248,.9); } }
+@keyframes tutSwipe { 0%, 100% { transform: translateX(-90px); } 50% { transform: translateX(50px); } }
+.race-tut-btn { display: block; margin: 10px auto 0; }
 .race { scroll-margin-top: 76px; }
 .track {
   position: relative; width: 100%; height: min(64vh, 540px); min-height: 300px; border-radius: 18px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; direction: ltr;
@@ -452,9 +476,9 @@ body.shabbat .music-btn { display: none; }
 .hud-spd b { font-size: 2.6rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; font-style: italic; }
 .hud-spd span { font-size: .75rem; font-weight: 700; }
 .hud-time { display: inline-block; margin-top: 3px; background: #e11d48; color: #fff; border-radius: 6px; padding: 1px 8px; font-weight: 800; font-size: .85rem; font-variant-numeric: tabular-nums; }
-.hud-snd { position: absolute; z-index: 4; top: 64px; left: 10px; width: 36px; height: 36px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); background: rgba(10,14,20,.55); font-size: 1rem; cursor: pointer; padding: 0; }
+.hud-snd { position: absolute; z-index: 5; top: 12px; left: 118px; width: 36px; height: 36px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); background: rgba(10,14,20,.55); font-size: 1rem; cursor: pointer; padding: 0; }
 .race-tag { position: absolute; z-index: 2; right: 0; bottom: 74px; background: #fff; color: #e11d48; font-weight: 800; font-style: italic; padding: 2px 12px 2px 18px; clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%); font-size: .85rem; pointer-events: none; opacity: .92; }
-.race-banner { position: absolute; z-index: 5; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.6); opacity: 0; color: #fff; font-weight: 800; font-size: 2rem; font-style: italic;
+.race-banner { position: absolute; z-index: 5; left: 50%; top: 52%; transform: translate(-50%, -50%) scale(.6); opacity: 0; color: #fff; font-weight: 800; font-size: 2rem; font-style: italic;
   text-shadow: 0 3px 0 rgba(0,0,0,.35), 0 0 18px rgba(0,0,0,.4); pointer-events: none; white-space: nowrap; transition: transform .2s, opacity .2s; direction: rtl; }
 .race-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .race-banner.count, .race-banner.go { font-size: 4.2rem; }
@@ -467,8 +491,11 @@ body.shabbat .music-btn { display: none; }
 .lane-label.long { font-size: .78rem; padding: 5px 4px; }
 /* בטלפון: השאלה, הכביש והתשובות נכנסים במסך אחד בלי לגלול */
 @media (max-width: 640px) {
-  .race-q { font-size: 1rem; padding: 8px 10px; min-height: 0; margin-bottom: 6px; }
-  .track { height: calc(100svh - 360px); min-height: 260px; max-height: 560px; }
+  .race-top { top: 70px; width: 96%; gap: 6px; }
+  .race-q { font-size: 1.25rem; padding: 8px 10px; }
+  .race-q.long { font-size: 1.05rem; }
+  .race-tutor { font-size: .92rem; padding: 8px 10px; }
+  .track { height: calc(100svh - 290px - env(safe-area-inset-top, 0px)); min-height: 330px; max-height: 600px; }
   .lane-label { width: 46%; font-size: .85rem; }
   .lane-label.left { left: 2%; } .lane-label.right { right: 2%; }
   .race-tag { display: none; }
@@ -847,9 +874,12 @@ body.no-player .hud, body.no-player .menu-btn { visibility: hidden; }
 
 /* ---------- הדרכה ---------- */
 .tour { position: fixed; inset: 0; z-index: 80; }
-.tour-hole { position: fixed; border-radius: 16px; box-shadow: 0 0 0 9999px rgba(15,23,42,.62); border: 3px solid #ffd54a; animation: tourpulse 1.4s ease-in-out infinite; transition: all .3s ease; pointer-events: none; }
+/* המסגרת המהבהבת היא שכבה נפרדת שמשנה רק שקיפות. קודם הצבע של המסגרת עצמה השתנה, וזה צייר מחדש את כל הצל הענק בכל פריים */
+.tour-hole { position: fixed; border-radius: 16px; box-shadow: 0 0 0 9999px rgba(15,23,42,.62); border: 3px solid #ffd54a; transition: all .3s ease; pointer-events: none; }
+.tour-hole::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; border: 3px solid #fff; opacity: 0; animation: tourpulse 1.4s ease-in-out infinite; }
 .tour-hole.none { left: 50%; top: 50%; width: 0; height: 0; border: 0; animation: none; }
-@keyframes tourpulse { 50% { border-color: #fff; } }
+.tour-hole.none::after { display: none; }
+@keyframes tourpulse { 50% { opacity: 1; } }
 .tour-card { position: fixed; left: 12px; right: 12px; max-width: 460px; margin-inline: auto; display: flex; gap: 10px; align-items: flex-start; background: #fff; border-radius: 20px; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.3); animation: popup .3s ease; }
 .tour-card.at-top { top: calc(70px + env(safe-area-inset-top)); }
 .tour-card.at-bottom { bottom: calc(90px + env(safe-area-inset-bottom)); }
@@ -865,7 +895,7 @@ body.no-player .hud, body.no-player .menu-btn { visibility: hidden; }
 .tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: #d1d5db; }
 .tour-dots i.on { background: var(--gold); width: 18px; border-radius: 4px; }
 .tour-dots i.done { background: var(--primary); }
-@media (prefers-reduced-motion: reduce) { .tour-hole, .tour-guide { animation: none; } .menu-sheet, .menu-wrap { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tour-hole, .tour-hole::after, .tour-guide { animation: none; } .menu-sheet, .menu-wrap { animation: none; } }
 
 /* ---------- מפה עם עומק ---------- */
 .map-svg.map-foam { opacity: .35; animation: foam 3.2s ease-in-out infinite; }
@@ -874,7 +904,8 @@ body.no-player .hud, body.no-player .menu-btn { visibility: hidden; }
 .map-waves { position: absolute; top: 0; left: 0; overflow: hidden; pointer-events: none; }
 .map-waves svg { display: block; animation: waves 8s linear infinite; }
 .map-sparks { position: absolute; inset: 0; pointer-events: none; }
-.map-sparks .spark { position: absolute; transform-origin: center; animation: spark 2.6s ease-in-out infinite; opacity: 0; }
+.map-sparks .spark svg { display: block; }
+.map-sparks .spark { position: absolute; display: block; width: 14px; height: 14px; transform-origin: center; animation: spark 2.6s ease-in-out infinite; opacity: 0; }
 @keyframes spark { 0%, 100% { opacity: 0; transform: scale(.3); } 50% { opacity: .95; transform: scale(1); } }
 .map-label.land { text-shadow: 0 1px 0 rgba(255,255,255,.55); }
 /* בניינים בתלת מימד: גג עם שני צדדים, קיר צד מוצל וצל על הקרקע */
@@ -906,10 +937,12 @@ body.no-player .hud, body.no-player .menu-btn { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .cloud, .cloud-sh, .bird, .map-svg.map-foam, .map-sparks .spark { animation: none; } .map-sparks .spark { opacity: .6; } }
 @media (max-width: 360px) { .lvl-pick span { font-size: .68rem; letter-spacing: -.5px; } }
 /* רמפה ותא הנהג */
-.track.cockpit .lane-label { bottom: 18px; font-size: 1.05rem; padding: 10px 6px; background: rgba(17,24,39,.88); border-color: #facc15; box-shadow: 0 0 0 3px rgba(250,204,21,.35); animation: cockpitPulse .9s infinite alternate; }
+.track.cockpit .lane-label { bottom: 18px; font-size: 1.05rem; padding: 10px 6px; background: rgba(17,24,39,.88); border-color: #facc15; box-shadow: 0 0 0 3px rgba(250,204,21,.35); }
+/* הטבעת הפועמת היא שכבה נפרדת שמשנה רק שקיפות, כדי לא לצייר מחדש את השלט מעל המרוץ בכל פריים */
+.track.cockpit .lane-label::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; box-shadow: 0 0 0 6px rgba(250,204,21,.15); opacity: 0; animation: cockpitPulse .9s infinite alternate; pointer-events: none; }
 .track.cockpit .tap-zone { z-index: 2; }
 .track.cockpit .hud-l, .track.cockpit .hud-r, .track.cockpit .hud-snd, .track.cockpit .race-tag { opacity: 0; }
-@keyframes cockpitPulse { to { box-shadow: 0 0 0 6px rgba(250,204,21,.15); } }
+@keyframes cockpitPulse { to { opacity: 1; } }
 .track.ramp-near .race-banner.lap { color: #fde047; }
 
 /* ---------- שלט (js/gamepad.js) ---------- */
@@ -1078,6 +1111,8 @@ body.using-pad .bld:focus { transform: translate(-50%, -50%) scale(1.08); }
 
 /* ---------- הדמות: מצמוץ ונשימה ---------- */
 .av-eyes { transform-box: fill-box; transform-origin: center; animation: avBlink 4.6s infinite; }
+/* דמויות קטנות ברשימות (חנות, תפריט, שחקנים) לא ממצמצות: עשרות מצמוצים קטנים הכריחו לצייר את הדף מחדש כל הזמן */
+.item-prev .av-eyes, .player-av .av-eyes, .menu-av .av-eyes, .rider-me .av-eyes, .duel-av .av-eyes { animation: none; }
 .avatar-stage > svg, .sum-hero > svg, .pc-art > svg { transform-origin: 50% 95%; animation: avBreathe 3.4s ease-in-out infinite; }
 @keyframes avBlink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
 @keyframes avBreathe { 50% { transform: scaleY(1.02); } }
@@ -1194,3 +1229,129 @@ body.using-pad .bld:focus { transform: translate(-50%, -50%) scale(1.08); }
   .chanukah-sky i, .chanukah-floats span, .bld[data-b="modiin"] .bld-icon { animation: none; }
   .mn-flame { animation: none; opacity: 1; }
 }
+/* ---------- מהירות (js/perf.js) ---------- */
+/* צל היבשה מצויר פעם אחת לתמונה מטושטשת (במקום מסנן טשטוש על כל המפה, שהיה כבד מאוד באייפון) */
+.map-shadow { position: absolute; top: 0; left: 0; pointer-events: none; }
+/* מה שזז ונמצא מחוץ למסך עוצר עד שחוזרים אליו */
+.off-screen, .off-screen * { animation-play-state: paused !important; }
+/* מצב חסכוני: בטלפון שמתקשה המפה נשארת אותה מפה, רק בלי התנועה הקישוטית */
+html.lite .map-waves svg, html.lite .map-svg.map-foam, html.lite .cloud, html.lite .cloud-sh, html.lite .map-sparks .spark,
+html.lite .av-eyes, html.lite .avatar-stage > svg, html.lite .sum-hero > svg, html.lite .pc-art > svg, html.lite .area-icon { animation: none; }
+html.lite .map-svg.map-foam { opacity: .5; }
+html.lite .map-sparks .spark { opacity: .6; transform: none; }
+html.lite .bird { display: none; }
+
+/* ---- היכל סדר הברכות (js/kdima.js) ---- */
+.kd-game { background: linear-gradient(#fff7ed, #ffedd5); border: 3px solid #fed7aa; border-radius: 22px; padding: 12px; margin-bottom: 12px; box-shadow: 0 6px 0 rgba(0,0,0,.08); }
+.kd-game .arena-top { position: static; display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.kd-game .timebar { position: static; margin: 0 0 8px; background: #fde4c8; }
+.kd-ask { text-align: center; margin: 6px 0 10px; }
+.kd-stage { text-align: center; }
+.kd-stage-ico { font-size: 3rem; }
+.kd-stage h2 { margin: 4px 0 8px; }
+.kd-ladder { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0; direction: rtl; counter-reset: kd; }
+.kd-ladder span { background: #fff; border: 2px solid #fdba74; border-radius: 99px; padding: 4px 10px; font-weight: 700; font-size: .9rem; counter-increment: kd; }
+.kd-ladder span::before { content: counter(kd) ". "; color: #ea580c; }
+.kd-verse { background: #fff; border-radius: 14px; padding: 10px; font-size: 1.15rem; line-height: 1.9; margin: 8px 0; box-shadow: 0 3px 0 #fed7aa; }
+.kd-verse small { display: block; font-size: .75rem; color: #9a3412; }
+.kd-eretz { color: #fff; background: #ea580c; border-radius: 8px; padding: 0 6px; }
+.kd-rules { text-align: start; margin: 6px 0; padding-inline-start: 20px; line-height: 1.6; }
+.kd-rules li { margin-bottom: 4px; }
+.kd-table, .kd-shelves { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.kd-food { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; background: #fff; border: 3px solid #fde4c8; border-radius: 18px; padding: 10px 6px 8px; cursor: pointer; font: inherit; color: inherit; box-shadow: 0 4px 0 #fdba74; transition: transform .12s, opacity .3s; touch-action: manipulation; min-height: 110px; }
+.kd-food:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #fdba74; }
+.kd-food .kd-ico { font-size: 2.6rem; line-height: 1; display: grid; place-items: center; height: 1.1em; }
+.kd-food b { font-size: .95rem; line-height: 1.2; text-align: center; }
+.kd-food.sp { border-color: #facc15; background: linear-gradient(#fffbea, #fff); box-shadow: 0 4px 0 #eab308; }
+.kd-food.sp::after { content: "🌾 שבעת המינים"; position: absolute; top: -10px; inset-inline-start: 8px; background: #facc15; color: #713f12; font-size: .62rem; font-weight: 800; border-radius: 99px; padding: 1px 6px; }
+.kd-tag { font-style: normal; font-size: .7rem; font-weight: 800; border-radius: 99px; padding: 1px 7px; }
+.kd-tag.love { background: #fef3c7; color: #b45309; }
+.kd-tag.half { background: #e0f2fe; color: #075985; }
+.kd-food.love { border-color: #fbbf24; }
+.kd-num { position: absolute; top: -10px; inset-inline-end: -8px; width: 30px; height: 30px; border-radius: 50%; background: #ea580c; color: #fff; font-style: normal; font-weight: 900; display: none; place-items: center; box-shadow: 0 2px 0 #9a3412; }
+.kd-food.picked { border-color: #ea580c; background: #fff7ed; }
+.kd-food.picked .kd-num { display: grid; }
+.kd-food.good { border-color: var(--good, #16a34a); background: var(--good-soft, #dcfce7); }
+.kd-food.bad { border-color: var(--bad, #dc2626); background: var(--bad-soft, #fee2e2); }
+.kd-food.shake { animation: shake .35s; border-color: var(--bad, #dc2626); }
+.kd-food.out { animation: kd-out .45s forwards; pointer-events: none; }
+@keyframes kd-out { to { transform: translateY(-30px) scale(.6); opacity: 0; } }
+.kd-order { list-style: none; padding: 0; margin: 0 0 10px; counter-reset: kdo; }
+.kd-order li { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 6px 10px; counter-increment: kdo; font-size: 1rem; }
+.kd-order li::before { content: counter(kdo); width: 24px; height: 24px; border-radius: 50%; background: #ea580c; color: #fff; font-weight: 900; display: grid; place-items: center; flex: none; font-size: .85rem; }
+.kd-order li .kd-ico { font-size: 1.6rem; display: grid; place-items: center; }
+.kd-order li small { color: #9a3412; margin-inline-start: auto; }
+.kd-why { background: #fffbeb; border-inline-start: 4px solid #f59e0b; border-radius: 8px; padding: 6px 10px; margin: 4px 0 4px 18px; margin-inline-start: 18px; font-size: .88rem; line-height: 1.55; }
+.kd-why small { display: block; color: #78716c; font-size: .74rem; margin-top: 2px; }
+.kd-fridge { position: relative; background: linear-gradient(90deg, #e0f2fe, #f8fafc 60%, #e0f2fe); border: 6px solid #94a3b8; border-radius: 26px; padding: 18px 12px 8px; box-shadow: inset 0 0 0 3px #fff, 0 6px 0 #64748b; overflow: hidden; }
+.kd-fridge::before { content: ""; position: absolute; inset: 0 0 auto; height: 10px; background: #bae6fd; opacity: .7; }
+.kd-shelves { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); background: repeating-linear-gradient(#0000 0 128px, #cbd5e1 128px 134px); }
+.kd-shelves.open { animation: kd-open .45s ease-out; }
+@keyframes kd-open { from { transform: scale(.92); opacity: .2; } }
+.kd-hint { min-height: 3em; }
+.kd-duel { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 8px; }
+.kd-duel .kd-food { min-height: 150px; }
+.kd-duel .kd-food .kd-ico { font-size: 3.4rem; }
+.kd-vs { font-weight: 900; color: #ea580c; }
+@media (prefers-reduced-motion: reduce) { .kd-food.out, .kd-shelves.open, .kd-food.shake { animation: none; } .kd-food.out { opacity: 0; } }
+.kd-show { background: linear-gradient(#1c1917, #44403c); color: #fff; border-radius: 22px; padding: 12px 0 10px; margin-bottom: 12px; text-align: center; box-shadow: 0 6px 0 rgba(0,0,0,.2); }
+.kd-show h3 { margin: 0 0 6px; color: #fff; }
+.kd-cam { overflow: hidden; padding: 26px 0; position: relative; direction: ltr; }
+.kd-cam::before, .kd-cam::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40px; z-index: 1; pointer-events: none; }
+.kd-cam::before { left: 0; background: linear-gradient(90deg, #292524, #0000); }
+.kd-cam::after { right: 0; background: linear-gradient(270deg, #292524, #0000); }
+.kd-cam.still { overflow-x: auto; }
+.kd-track { display: flex; gap: 14px; width: max-content; padding: 0 16px; will-change: transform; }
+.kd-shot { position: relative; width: 110px; flex: none; background: #fff; color: #1c1917; border-radius: 18px; padding: 12px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; box-shadow: 0 8px 18px rgba(0,0,0,.35); transform-origin: center; }
+.kd-shot.sp { background: linear-gradient(#fef9c3, #fff); box-shadow: 0 0 0 3px #facc15, 0 8px 18px rgba(0,0,0,.35); }
+.kd-shot .kd-ico { font-size: 2.8rem; line-height: 1; height: 1.1em; display: grid; place-items: center; }
+.kd-shot b { font-size: .9rem; }
+.kd-shot small { color: #9a3412; font-weight: 700; font-size: .78rem; }
+.kd-n { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); background: #ea580c; color: #fff; font-weight: 900; border-radius: 99px; min-width: 26px; height: 26px; display: grid; place-items: center; font-size: .85rem; }
+.kd-tag.now { background: #fce7f3; color: #9d174d; }
+.kd-dispute { background: linear-gradient(#eef2ff, #e0e7ff); border-color: #c7d2fe; }
+.kd-dbadge { background: #4338ca; color: #fff; border-color: transparent; font-weight: 800; }
+.kd-any { width: 100%; margin: 4px 0 8px; }
+.kd-any.good { border-color: var(--good, #16a34a); background: var(--good-soft, #dcfce7); }
+.kd-any.bad { border-color: var(--bad, #dc2626); background: var(--bad-soft, #fee2e2); }
+.kd-why.other { background: #eef2ff; border-color: #6366f1; }
+/* ---------- 💬 דיון על שאלה (js/discuss.js) ---------- */
+.report-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+.discuss-btn { background: var(--primary-soft); color: var(--primary); border: 2px solid #c9d7f2; border-radius: 999px; padding: 7px 14px; font: inherit; font-size: .92rem; font-weight: 700; cursor: pointer; }
+.discuss-btn:active { transform: scale(.97); }
+.discuss-list { margin-top: 14px; text-align: start; border: 2px solid var(--line); border-radius: 16px; background: #fffdf7; }
+.discuss-list summary { cursor: pointer; padding: 10px 14px; font-weight: 700; color: var(--primary); }
+.discuss-rows { display: grid; gap: 6px; padding: 0 10px 10px; }
+.discuss-row { display: flex; gap: 10px; justify-content: space-between; align-items: center; text-align: start; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font: inherit; font-size: .9rem; color: var(--ink); cursor: pointer; }
+.discuss-row b { flex: none; color: var(--primary); }
+.dz-ov { position: fixed; inset: 0; z-index: 60; background: rgba(15, 23, 42, .5); display: grid; place-items: center; overflow-y: auto;
+  padding: max(16px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); }
+.dz-card { width: min(520px, 100%); margin: 0; text-align: start; animation: pingIn .25s ease-out; }
+.dz-head { display: flex; justify-content: space-between; align-items: center; }
+.dz-head h3 { margin: 0; }
+.dz-x { background: none; border: 0; font-size: 1.3rem; cursor: pointer; color: var(--muted); padding: 4px 8px; }
+.dz-q { background: #fff7e0; border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-weight: 700; }
+.dz-q .small { font-weight: 400; margin-top: 4px; }
+.dz-list { display: grid; gap: 8px; max-height: 42vh; overflow-y: auto; padding: 2px; }
+.dz-c { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: #fff; }
+.dz-c.team { border-color: #a7e3bb; background: var(--good-soft); }
+.dz-c.err { border-inline-start: 4px solid var(--bad); }
+.dz-c.mine { opacity: .75; border-style: dashed; }
+.dz-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .85rem; }
+.dz-meta .muted { margin-inline-start: auto; font-size: .78rem; }
+.dz-tag { background: var(--bad-soft); color: var(--bad); border-radius: 999px; padding: 0 8px; font-size: .75rem; }
+.dz-tag.ok { background: var(--good-soft); color: var(--good); }
+.dz-body { margin-top: 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dz-flag { background: none; border: 0; color: var(--muted); font-size: .75rem; cursor: pointer; padding: 2px 0 0; }
+.dz-form { margin-top: 10px; display: grid; gap: 8px; }
+.dz-form textarea { width: 100%; box-sizing: border-box; border-radius: 12px; padding: 8px 10px; font: inherit; border: 2px solid var(--line); resize: vertical; }
+.dz-kinds { display: flex; gap: 6px; flex-wrap: wrap; }
+.dz-kind { flex: 1; background: #fff; border: 2px solid var(--line); border-radius: 999px; padding: 6px 10px; font: inherit; font-size: .85rem; cursor: pointer; }
+.dz-kind.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.dz-kind[data-kind="error"].on { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+.dz-send { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dz-rules { margin: 0; }
+.dz-admin .dz-q { font-weight: 600; font-size: .95rem; }
+.dz-admin.err { border-inline-start: 5px solid var(--bad); }
+.dz-premod { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; justify-content: flex-start; font-weight: 600; }
+.dz-premod input { flex: none; width: 20px; height: 20px; margin: 0; }
