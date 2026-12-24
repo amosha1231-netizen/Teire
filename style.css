@@ -1275,3 +1275,10 @@ html.lite .bird { display: none; }
 .kd-shot b { font-size: .9rem; }
 .kd-shot small { color: #9a3412; font-weight: 700; font-size: .78rem; }
 .kd-n { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); background: #ea580c; color: #fff; font-weight: 900; border-radius: 99px; min-width: 26px; height: 26px; display: grid; place-items: center; font-size: .85rem; }
+.kd-tag.now { background: #fce7f3; color: #9d174d; }
+.kd-dispute { background: linear-gradient(#eef2ff, #e0e7ff); border-color: #c7d2fe; }
+.kd-dbadge { background: #4338ca; color: #fff; border-color: transparent; font-weight: 800; }
+.kd-any { width: 100%; margin: 4px 0 8px; }
+.kd-any.good { border-color: var(--good, #16a34a); background: var(--good-soft, #dcfce7); }
+.kd-any.bad { border-color: var(--bad, #dc2626); background: var(--bad-soft, #fee2e2); }
+.kd-why.other { background: #eef2ff; border-color: #6366f1; }

@@ -34,11 +34,37 @@
     const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
     let tick = null;
     const hearts = () => "❤️".repeat(Math.max(0, lives)) + "🤍".repeat(LIVES - Math.max(0, lives));
-    const tags = (f, c) => [c.chaviv === f.id ? `<em class="kd-tag love">💛 תמיד חביב עליך</em>` : "", c.half === f.id ? `<em class="kd-tag half">½ רק חצי</em>` : ""].join("");
+    const tags = (f, c) => [c.chaviv === f.id ? `<em class="kd-tag love">💛 תמיד חביב עליך</em>` : "", c.half === f.id ? `<em class="kd-tag half">½ רק חצי</em>` : "", c.now === f.id ? `<em class="kd-tag now">😋 מתחשק לך עכשיו</em>` : ""].join("");
     const card = (f, c, extra = "") => `<button class="kd-food ${f.sp ? "sp" : ""} ${c.chaviv === f.id ? "love" : ""}" data-id="${f.id}" ${extra}>
         <span class="kd-ico">${f.icon}</span><b>${esc(K.nm(f, c))}</b>${tags(f, c)}<i class="kd-num"></i></button>`;
     const why = s => `<div class="kd-why">💡 ${esc(s.why)}<small>מקור: ${esc(s.src)}</small></div>`;
     const orderList = t => `<ol class="kd-order">${t.order.map((f, i) => `<li><span class="kd-ico">${f.icon}</span><b>${esc(K.nm(f, t.c))}</b> <small>${esc(K.BRACHA[f.kind])}</small></li>${t.steps[i] ? why(t.steps[i]) : ""}`).join("")}</ol>`;
+    // שאלת מחלוקת: "לפי הרב פלוני, על מה מברכים קודם?" נכון = 3 נקודות, טעות לא מורידה חיים
+    const DISPUTE_POINTS = 3;
+    const ansText = (d, a) => a === "any" ? "מברכים על איזה שרוצים" : `${K.byId[a].icon} ${esc(K.byId[a].name)} קודם`;
+    function disputeRound(then) {
+      const d = K.dispute(r);
+      el.innerHTML = `<div class="kd-game kd-dispute">
+        <div class="arena-top"><span>${hearts()}</span><span class="pill kd-dbadge">⚖️ שאלת מחלוקת · ${DISPUTE_POINTS} נקודות</span><span class="pill dark">⭐ ${score}</span></div>
+        <p class="kd-ask">לפי <b>${esc(d.posek)}</b>: על מה מברכים <b>קודם</b>?</p>
+        <div class="kd-duel">${d.items.map(f => card(f, d.c)).join(`<span class="kd-vs">או</span>`)}</div>
+        <button class="btn ghost big-btn kd-any" data-id="any">🤷 איזה שרוצים</button>
+        <div id="kdres"></div></div>`;
+      const btns = [...el.querySelectorAll(".kd-food, .kd-any")];
+      btns.forEach(b => b.onclick = () => {
+        const ok = b.dataset.id === d.answer;
+        btns.forEach(x => { x.disabled = true; if (x.dataset.id === d.answer) x.classList.add("good"); else if (x === b) x.classList.add("bad"); });
+        if (ok) { score += DISPUTE_POINTS; if (opt.onSpark) opt.onSpark(); }
+        el.querySelector(".arena-top .pill.dark").textContent = "⭐ " + score;
+        el.querySelector("#kdres").innerHTML = `
+          <div class="food-result ${ok ? "ok" : "no"}">${ok ? `🏆 מצוין! +${DISPUTE_POINTS} נקודות` : "לא הפעם, זו הייתה שאלה קשה. אין הורדת חיים."}</div>
+          <div class="kd-why">💡 לפי ${esc(d.posek)}: ${ansText(d, d.answer)}. ${esc(d.why)}<small>מקור: ${esc(d.src)}</small></div>
+          ${d.other.map(o => `<div class="kd-why other">⚖️ ולפי ${esc(o.posek)}: ${ansText(d, o.answer)}. ${esc(o.why)}<small>מקור: ${esc(o.src)}</small></div>`).join("")}
+          <button class="btn gold big-btn" id="kdnext">ממשיכים ▶</button>`;
+        const nb = el.querySelector("#kdnext"); nb.scrollIntoView({ block: "nearest" });
+        nb.onclick = then;
+      });
+    }
     function end() {
       if (over) return; over = true;
       clearInterval(tick); timers.forEach(clearTimeout);
@@ -47,7 +73,7 @@
 
     // ---------- סדר השולחן ----------
     function playTable() {
-      let stage = opt.stage || 1, done = 0, t = null, picks = [];
+      let stage = opt.stage || 1, done = 0, t = null, picks = [], played = 0;
       function intro() {
         const st = K.STAGES[stage - 1];
         el.innerHTML = `<div class="kd-game">
@@ -84,6 +110,7 @@
         const ok = t.order.every((f, i) => picks[i] === f.id);
         el.querySelectorAll(".kd-food").forEach(b => { b.disabled = true; const i = picks.indexOf(b.dataset.id); b.classList.add(t.order[i] && t.order[i].id === b.dataset.id ? "good" : "bad"); });
         el.querySelector(".row").remove();
+        played++;
         if (ok) { score++; done++; if (opt.onSpark) opt.onSpark(); } else lives--;
         el.querySelector(".arena-top span").textContent = hearts();
         el.querySelector(".arena-top .pill.dark").textContent = "⭐ " + score;
@@ -97,6 +124,7 @@
         nb.onclick = () => {
           if (lives <= 0) return end();
           if (stage < 4 && done >= PER_STAGE) { stage++; done = 0; return intro(); }
+          if (stage >= 2 && played % 2 === 0) return disputeRound(round);
           round();
         };
       }
@@ -160,16 +188,21 @@
 
     // ---------- מי ראשון? ----------
     function playQuick() {
-      let streak = 0, t = null, deadline = 0, locked = false;
-      el.innerHTML = `<div class="kd-game">
-        <div class="arena-top"><span id="klives">${hearts()}</span><span class="pill" id="kstreak">🔥 0</span><span class="pill dark" id="kscore">⭐ 0</span></div>
-        <div class="timebar"><span id="ktb"></span></div>
-        <p class="kd-ask">על מה מברכים <b>קודם</b>?</p>
-        <div class="kd-duel" id="kduel"></div>
-        <div id="khint"></div></div>`;
-      const duel = el.querySelector("#kduel"), hint = el.querySelector("#khint"), tb = el.querySelector("#ktb");
+      let streak = 0, t = null, deadline = 0, locked = false, n = 0;
+      let duel, hint, tb;
+      function playQuickBoard() {
+        el.innerHTML = `<div class="kd-game">
+          <div class="arena-top"><span id="klives">${hearts()}</span><span class="pill" id="kstreak">🔥 ${streak}</span><span class="pill dark" id="kscore">⭐ ${score}</span></div>
+          <div class="timebar"><span id="ktb"></span></div>
+          <p class="kd-ask">על מה מברכים <b>קודם</b>?</p>
+          <div class="kd-duel" id="kduel"></div>
+          <div id="khint"></div></div>`;
+        duel = el.querySelector("#kduel"); hint = el.querySelector("#khint"); tb = el.querySelector("#ktb");
+      }
+      playQuickBoard();
       const limit = () => Math.max(3, 7 - streak * .25) * 1000;
       function round() {
+        if (++n % 6 === 0) { locked = true; return disputeRound(() => { playQuickBoard(); round(); }); }
         locked = false; hint.innerHTML = "";
         const st = [1, 2, 3, 3, 4][Math.floor(r() * 5)];
         t = K.table(st, r, 2);
