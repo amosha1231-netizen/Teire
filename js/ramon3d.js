@@ -4,11 +4,16 @@
 // הכול נבנה בקוד: השטח (שכבות סלע צבעוניות כמו במכתש), הכביש והשערים. רק דגם המכונית נטען מקובץ
 // (אותו דגם בלי לוגואים של ירושלים בתלת מימד: Car Concept, Eric Chadwick, CC BY 4.0).
 // מהירות בטלפון: השטח בנוי מ-4 חתיכות שממוחזרות כשנוסעים קדימה (בלי ליצור זבל לזיכרון),
-// ובמצב חסכוני (TeirePerf.lite) אין צללים, אין אבק והרזולוציה נמוכה. אם הקצב נופל, יורדים רמה לבד.
+// שלוש רמות: 2 מלא (הילת אור, צבעי שקיעה כמו בצילום), 1 רגיל (צללים), 0 חסכוני (בלי צללים ואבק).
+// במצב חסכוני (TeirePerf.lite) מתחילים ב-0. אם הקצב נופל, יורדים רמה לבד.
 import * as THREE from "../vendor/three/three.module.min.js";
 import { GLTFLoader } from "../vendor/three/GLTFLoader.js";
 import { MeshoptDecoder } from "../vendor/three/meshopt_decoder.module.js";
-import { Sky } from "../vendor/three/Sky.js";
+import { EffectComposer } from "../vendor/three/EffectComposer.js";
+import { RenderPass } from "../vendor/three/RenderPass.js";
+import { UnrealBloomPass } from "../vendor/three/UnrealBloomPass.js";
+import { OutputPass } from "../vendor/three/OutputPass.js";
+import { ShaderPass } from "../vendor/three/ShaderPass.js";
 
 const LANES = 4, LANE_W = 3.4, ROAD_W = LANES * LANE_W + 2;   // 4 נתיבים
 const laneU = i => (1.5 - i) * LANE_W;                         // נתיב 0 (תשובה א) הכי ימני על המסך
@@ -49,7 +54,7 @@ const SAND = new THREE.Color("#c8915c"), SAND2 = new THREE.Color("#b07a4a");
 
 export async function start(root, api) {
   const lite0 = !!(window.TeirePerf && TeirePerf.lite);
-  let quality = lite0 ? 0 : 1;
+  let quality = lite0 ? 0 : 2; // 0 חסכוני, 1 רגיל, 2 מלא
   let alive = true, raf = 0, paused = true;
   const cleanups = [];
   const on = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); cleanups.push(() => el.removeEventListener(ev, fn, o)); };
@@ -74,27 +79,40 @@ export async function start(root, api) {
   // ---------- renderer ----------
   const host = $("c3");
   const r = new THREE.WebGLRenderer({ antialias: quality > 0, powerPreference: "high-performance" });
-  const dpr = () => Math.min(devicePixelRatio || 1, quality > 0 ? 1.75 : 1);
+  const dpr = () => Math.min(devicePixelRatio || 1, quality > 1 ? 1.75 : quality > 0 ? 1.4 : 1);
   r.setPixelRatio(dpr());
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .55;
   r.shadowMap.enabled = quality > 0; r.shadowMap.type = THREE.PCFSoftShadowMap;
   host.prepend(r.domElement); r.domElement.className = "c3-canvas";
   const S = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(60, 1, .3, 1400);
-  function resize() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 68 : 58; cam.updateProjectionMatrix(); }
+  // אפקטים (רק ברמה המלאה): הילה עדינה סביב השערים והשמש, צבעי שעת זהב ושוליים כהים, כמו בצילום
+  let comp = null;
+  const GRADE = { uniforms: { tDiffuse: { value: null } }, vertexShader: "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: "uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);vec3 l=c.rgb;float g=dot(l,vec3(.299,.587,.114));l+=mix(vec3(-.015,.0,.03),vec3(.035,.012,-.02),smoothstep(.1,.8,g));l=mix(vec3(g),l,1.14);l=(l-.5)*1.07+.5;vec2 d=vUv-.5;l*=1.-dot(d,d)*.6;gl_FragColor=vec4(clamp(l,0.,1.),c.a);}" };
+  function makeComp() {
+    if (comp) { comp.dispose(); comp = null; }
+    if (quality < 2) return;
+    comp = new EffectComposer(r); comp.addPass(new RenderPass(S, cam));
+    const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight;
+    comp.addPass(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), .3, .5, .92)); comp.addPass(new OutputPass()); comp.addPass(new ShaderPass(GRADE));
+  }
+  function resize() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 68 : 58; cam.updateProjectionMatrix(); if (comp) { comp.setPixelRatio(r.getPixelRatio()); comp.setSize(w, h); } }
   resize(); on(window, "resize", resize);
 
   // ---------- sky: שקיעה מדברית ----------
-  const sky = new Sky(); sky.scale.setScalar(1200); S.add(sky);
-  const U = sky.material.uniforms; U.turbidity.value = 6; U.rayleigh.value = 2.6; U.mieCoefficient.value = .006; U.mieDirectionalG.value = .9;
-  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(85), THREE.MathUtils.degToRad(28));
-  U.sunPosition.value.copy(sunDir);
-  const pm = new THREE.PMREMGenerator(r); const envScene = new THREE.Scene(); const sky2 = new Sky(); sky2.scale.setScalar(1200); sky2.material.uniforms.sunPosition.value.copy(sunDir);
-  for (const k of ["turbidity", "rayleigh", "mieCoefficient", "mieDirectionalG"]) sky2.material.uniforms[k].value = U[k].value; envScene.add(sky2);
-  S.environment = pm.fromScene(envScene, .02).texture; pm.dispose();
+  // שמיים: מעבר מכחול עמוק למעלה לכתום-ורוד חם באופק, הילה סביב השמש (shader קטן וזול)
+  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(84), THREE.MathUtils.degToRad(28));
+  const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { sunDir: { value: sunDir } },
+    vertexShader: "varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}",
+    fragmentShader: "uniform vec3 sunDir;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=clamp(d.y,0.,1.);float s=max(dot(d,sunDir),0.);vec3 zen=vec3(.04,.12,.38),hor=vec3(1.,.55,.32),mid=vec3(.42,.45,.78);vec3 c=mix(hor,mid,smoothstep(0.,.2,h));c=mix(c,zen,smoothstep(.2,.85,h));c+=vec3(1.,.5,.22)*pow(s,5.)*1.+vec3(1.,.78,.5)*pow(s,40.)*1.6+vec3(30.,20.,12.)*pow(s,1500.);c=mix(c,vec3(.92,.6,.42),clamp(-d.y*4.,0.,1.));gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), skyMat); sky.frustumCulled = false; S.add(sky);
+  const pm = new THREE.PMREMGenerator(r);
+  { const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(sky.geometry, skyMat)); S.environment = pm.fromScene(envScene, .02).texture; } pm.dispose();
   const sun = new THREE.DirectionalLight("#ffb27a", 7); S.add(sun); S.add(sun.target);
   sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 300 });
-  sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0005; sun.shadow.normalBias = .05; sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.mapSize.set(quality > 1 ? 2048 : 1024, quality > 1 ? 2048 : 1024); sun.shadow.radius = 3; sun.shadow.bias = -.0005; sun.shadow.normalBias = .05; sun.shadow.camera.updateProjectionMatrix();
   S.add(new THREE.HemisphereLight("#9fb6e0", "#7a4a2a", .7));
   S.fog = new THREE.Fog("#e7a77c", 140, 620);
   prog(.15);
@@ -178,12 +196,16 @@ export async function start(root, api) {
   { const c = gl.scene;
     c.traverse(o => { if (!o.isMesh) return; o.castShadow = true;
       const n = o.material.name || "";
-      if (/Paint|Panel/.test(n)) o.material = new THREE.MeshPhysicalMaterial({ color: api.paint || "#d61f26", metalness: .65, roughness: .32, clearcoat: 1, clearcoatRoughness: .05 });
+      if (/Paint|Panel/.test(n)) o.material = new THREE.MeshPhysicalMaterial({ color: api.paint || "#d61f26", metalness: .6, roughness: .32, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.3 });
       else if (/Glass/.test(n)) { o.material = o.material.clone(); o.material.color.set("#0e1318"); o.material.transparent = false; o.material.metalness = .9; o.material.roughness = .05; }
     });
     const bb = new THREE.Box3().setFromObject(c), sz = bb.getSize(new THREE.Vector3()), sc = 4.6 / Math.max(sz.x, sz.z);
     c.scale.setScalar(sc); if (sz.x > sz.z) c.rotation.y = Math.PI / 2;
     const b2 = new THREE.Box3().setFromObject(c); c.position.y -= b2.min.y; hero.add(c); }
+  // צל רך מתחת למכונית (נראה גם בלי מפת צללים, ברמה החסכונית)
+  { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, "rgba(0,0,0,.75)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+    blob.position.y = .05; blob.renderOrder = 1; hero.add(blob); }
   S.add(hero);
   // אורות בלמים זוהרים מאחור
   const tail = new THREE.Mesh(new THREE.BoxGeometry(1.5, .12, .05), new THREE.MeshBasicMaterial({ color: new THREE.Color("#ff2a2a").multiplyScalar(2), toneMapped: false }));
@@ -193,7 +215,7 @@ export async function start(root, api) {
   const DUST = 70, dustPos = new Float32Array(DUST * 3), dustLife = new Float32Array(DUST);
   const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
   const dustTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(230,190,140,.55)"); g.addColorStop(1, "rgba(230,190,140,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: 1.1, map: dustTex, transparent: true, depthWrite: false, color: "#e8c49a" }));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: .7, map: dustTex, transparent: true, depthWrite: false, color: "#e8c49a" }));
   dust.frustumCulled = false; dust.visible = quality > 0; S.add(dust); let dustK = 0;
 
   // ---------- שערים ----------
@@ -344,22 +366,25 @@ export async function start(root, api) {
       const dp = dust.geometry.attributes.position;
       if (!paused && car.v > 5) for (let n = 0; n < 2; n++) { const k = dustK++ % DUST; const sx = (n ? 1 : -1) * .8; dustLife[k] = 1; dp.setXYZ(k, hero.position.x + sx, .3, hero.position.z - 2.2); }
       for (let k = 0; k < DUST; k++) if (dustLife[k] > 0) { dustLife[k] -= dt * .9; dp.setY(k, dp.getY(k) + dt * .9); if (dustLife[k] <= 0) dp.setY(k, -50); }
-      dp.needsUpdate = true; dust.material.opacity = .55;
+      dp.needsUpdate = true; dust.material.opacity = .4;
     }
     // שער: הבהוב של הנכון אחרי מעבר
     if (flash > 0) { flash -= dt; const A = arches[flashC]; if (A) A.g.scale.setScalar(1 + (.6 - flash) * .25); }
     if (car.s > passedS + 2.5 && car.s < passedS + 400 && gateGroup.position.z < car.s) gateGroup.visible = false; // לא לעבור עם המצלמה דרך השער
     arches.forEach((A, i) => { A.floor.material.opacity = .35 + .2 * Math.sin(now / 200 + i); });
     sun.target.position.copy(hero.position); sun.position.copy(hero.position).addScaledVector(sunDir, 150);
-    r.render(S, cam);
+    if (comp) comp.render(); else r.render(S, cam);
     hudT += dt;
     if (hudT > .12) { hudT = 0;
       $("c3spd").textContent = Math.round(car.v * 3.6);
       if (q && !over) $("rmdist").textContent = `${Math.max(0, Math.round(gateS - car.s))} מ׳ לשער`;
     }
     fpsT += dt; fpsN++;
-    if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (fps < 32 && quality > 0) { quality = 0; r.shadowMap.enabled = false; dust.visible = false; S.traverse(o => { if (o.material) o.material.needsUpdate = true; }); r.setPixelRatio(dpr()); resize(); } }
+    if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (fps < 32 && quality > 0 && !window.__rm) { quality--; makeComp();
+      if (quality === 0) { r.shadowMap.enabled = false; dust.visible = false; S.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+      r.setPixelRatio(dpr()); resize(); } }
   }
+  makeComp(); resize();
   prog(1);
   $("c3load").remove(); $("c3hud").hidden = false;
   posAt(-8.5, 0, cam.position); cam.position.y = 3.3;
@@ -379,7 +404,7 @@ export async function start(root, api) {
 
   return {
     stop() {
-      alive = false; cancelAnimationFrame(raf); cleanups.forEach(f => f()); clearTimeout(toast.t);
+      alive = false; cancelAnimationFrame(raf); cleanups.forEach(f => f()); clearTimeout(toast.t); if (comp) comp.dispose();
       S.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } });
       r.dispose(); r.forceContextLoss && r.forceContextLoss();
     },
