@@ -338,6 +338,31 @@ export async function start(root, api) {
       put(mLamp, box(.6, .12, .3), cx + o + 6, 7.1, cz + s * (BL / 2 - 1.3));
     }
   }
+  // רמזורים בצמתים, ספסלים ופחי אשפה על המדרכות
+  const mGreen = new THREE.MeshBasicMaterial({ color: new THREE.Color("#3dff7a").multiplyScalar(2.5), toneMapped: false });
+  const mRed = new THREE.MeshBasicMaterial({ color: new THREE.Color("#ff3030").multiplyScalar(2.5), toneMapped: false });
+  const mDark = new THREE.MeshStandardMaterial({ color: "#1d1f21", roughness: .5, metalness: .4 });
+  const mWood = new THREE.MeshStandardMaterial({ color: "#8a5a32", roughness: .85 });
+  const mBin = new THREE.MeshStandardMaterial({ color: "#2f5d3a", roughness: .6, metalness: .3 });
+  for (let i = 0; i <= NB; i++) for (let j = 0; j <= NB; j++) {
+    const x0 = roadAt(i), z0 = roadAt(j);
+    for (const [sx, sz, ry] of [[1, 1, 0], [-1, -1, Math.PI]]) {
+      const px = x0 + sx * (RW / 2 + .8), pz = z0 + sz * (RW / 2 + .8);
+      put(mIron, new THREE.CylinderGeometry(.09, .09, 5.6, 6), px, 2.9, pz);
+      put(mIron, box(.1, .1, RW * .45), px, 5.6, pz - sz * RW * .22);
+      const hx = px, hz = pz - sz * RW * .42;
+      put(mDark, box(.42, 1.15, .36), hx, 5.05, hz, ry);
+      put(sx > 0 ? mGreen : mRed, new THREE.CircleGeometry(.12, 12), hx, sx > 0 ? 4.7 : 5.4, hz + sz * .19, ry === 0 ? 0 : Math.PI);
+    }
+  }
+  for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) {
+    const cx = roadAt(i) + CELL / 2, cz = roadAt(j) + CELL / 2;
+    for (const s of [-1, 1]) {
+      const bz = cz + s * (BL / 2 - 2.6), bx = cx + (rnd() - .5) * 20;
+      put(mWood, box(1.8, .08, .5), bx, .62, bz); put(mWood, box(1.8, .5, .06), bx, .9, bz + s * .24); put(mIron, box(.08, .45, .5), bx - .8, .4, bz); put(mIron, box(.08, .45, .5), bx + .8, .4, bz);
+      put(mBin, new THREE.CylinderGeometry(.3, .26, .9, 10), bx + 3, .63, bz);
+    }
+  }
   // merge
   for (const [mat, list] of buckets) {
     for (let k = 0; k < list.length; k += 4000) {
@@ -404,7 +429,7 @@ export async function start(root, api) {
   let target = 0, asked = 0, coins = 0, shake = 0;
   const nextTarget = () => { let n; do n = Math.floor(Math.random() * hallSpots.length); while (n === target && hallSpots.length > 1); target = n; };
   target = 1;
-  if (/c3debug/.test(location.search)) window.__c3 = { car, hallSpots, get target() { return target; } };
+  if (/c3debug/.test(location.search)) window.__c3 = { car, hallSpots, get target() { return target; }, info: () => (r.render(S, cam), { calls: r.info.render.calls, tris: r.info.render.triangles, geos: r.info.memory.geometries, tex: r.info.memory.textures }) };
 
   // ---------- controls ----------
   const keyMap = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ArrowUp: "u", KeyW: "u", ArrowDown: "d", KeyS: "d" };
