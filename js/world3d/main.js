@@ -254,6 +254,14 @@ async function makeRide(id) {
 
 // ---------- פתיחה: מה שרואים ומשחקים ----------
 // o = { root, map (City או Town), town, place, player:{look,name}, tired(), boosted(), speed(), rideId, rideSpeed, state(id), foods(), onFood, onEnter, onMove, onWalk, peers(), next(), openMap, toast }
+// משחק הטיסה מחליף את קוד הערפל הכללי של three. כאן מחזירים את המקורי כל עוד העולם פתוח, ובסגירה שמים חזרה את מה שהיה
+const FOG0 = {
+  fog_pars_vertex: "#ifdef USE_FOG\nvarying float vFogDepth;\n#endif", fog_vertex: "#ifdef USE_FOG\nvFogDepth=-mvPosition.z;\n#endif",
+  fog_pars_fragment: "#ifdef USE_FOG\nuniform vec3 fogColor;varying float vFogDepth;uniform float fogNear,fogFar;\n#endif",
+  fog_fragment: "#ifdef USE_FOG\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar,vFogDepth));\n#endif",
+};
+let fogWas = null;
+const ownFog = on => { const C = THREE.ShaderChunk; if (on && !fogWas) { fogWas = {}; for (const k in FOG0) { fogWas[k] = C[k]; C[k] = FOG0[k]; } } else if (!on && fogWas) { Object.assign(C, fogWas); fogWas = null; } };
 export async function open(o) {
   let alive = true, raf = 0; const off = []; const on = (el, ev, fn, op) => { el.addEventListener(ev, fn, op); off.push(() => el.removeEventListener(ev, fn, op)); };
   const root = o.root, T = window.T || (q => q), esc = q => String(q).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -268,7 +276,8 @@ export async function open(o) {
       <div class="w3-credit" hidden>דגם המכונית: Car Concept, Eric Chadwick, CC BY 4.0</div>
     </div>`;
   const $ = q => root.querySelector(q), bar = $(".w3-bar i"), prog = p => { bar.style.transform = `scaleX(${p})`; };
-  const api = { stop() { alive = false; cancelAnimationFrame(raf); off.forEach(f => f()); if (cleanup) cleanup(); if (R && R.r.domElement.parentNode === root) R.r.domElement.remove(); root.innerHTML = ""; } };
+  const api = { stop() { alive = false; ownFog(false); cancelAnimationFrame(raf); off.forEach(f => f()); if (cleanup) cleanup(); if (R && R.r.domElement.parentNode === root) R.r.domElement.remove(); root.innerHTML = ""; } };
+  ownFog(true);
   let cleanup = null; o.handle(api); prog(.05); await tick();
   const { r } = renderer(); prog(.12); await tick(); if (!alive) return;
   // העולם נבנה פעם אחת. שומרים שניים (הארץ והעיר האחרונה), ובמצב חסכוני אחד
