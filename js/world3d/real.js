@@ -32,7 +32,7 @@ const NRM = {
     vec3 w=an.y>.7?vec3(b.x,0.,b.y):an.x>an.z?vec3(0.,b.y,b.x):vec3(b.x,b.y,0.);normal=normalize(normal+(viewMatrix*vec4(w,0.)).xyz*.42*fd); }`,
 };
 const COL = {
-  wall: `{ vec2 u=vec2(vR.x+vR.z,vR.y);
+  wall: `{ vec2 u=abs(normalize(cross(dFdx(vR),dFdy(vR))).y)>.8?vR.xz*vec2(1.,3.):vec2(vR.x+vR.z,vR.y);
 #if RL>1
 float a=texture2D(rN,u*.031).r,b=texture2D(rN,u*vec2(.31,.024)+.37).r,c=texture2D(rN,u*.37).g;
 #else
@@ -51,9 +51,11 @@ vec3 t=texture2D(rTurf,vR.xz*.42).rgb,p=texture2D(rGrav,vR.xz*.36).rgb;
 #endif
 
     diffuseColor.rgb*=mix(vec3(1.),mix(p*1.72,t*2.5,gr),fd*.92);
+    if(rPh>.5){ vec3 gn=abs(normalize(cross(dFdx(vR),dFdy(vR))));float st=smoothstep(.13,.34,1.-gn.y);
+      if(st>.01){ vec2 q=gn.x>gn.z?vR.zy:vR.xy;vec3 k=texture2D(rRock,q*.13).rgb*2.;float l=dot(diffuseColor.rgb,vec3(.3,.5,.2));diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,vec3(l)*vec3(1.22,1.,.78),.6)*k,st*.9); } }
     if(vR.y<.05){ vec2 q=vR.xz*.16;float k=abs(texture2D(rN,q+rT*.012).r-texture2D(rN,q*1.3-rT*.010).r);diffuseColor.rgb*=.72;diffuseColor.rgb+=vec3(.30,.42,.38)*pow(max(1.-k*7.,0.),4.)*smoothstep(.05,-.35,vR.y)*smoothstep(-2.6,-.3,vR.y); } }`,
 };
-NRM.man = `{ float sk=smoothstep(.04,.16,diffuseColor.r-diffuseColor.b)*smoothstep(.5,.72,diffuseColor.g/max(diffuseColor.r,.01));vec3 b=texture2D(rB,vB.xy*vec2(.95,.42)+vB.z*.6).xyz*2.-1.;vec3 b2=texture2D(rB,vB.xy*7.+vB.z*5.).xyz*2.-1.;normal=normalize(normal+vec3(b.x,b.y,0.)*.60*(1.-sk)+vec3(b2.xy,0.)*mix(.07,.03,sk)); }`;
+NRM.man = `{ float sk=smoothstep(.04,.16,diffuseColor.r-diffuseColor.b)*smoothstep(.5,.72,diffuseColor.g/max(diffuseColor.r,.01));vec3 b=texture2D(rB,vB.xy*vec2(.95,.42)+vB.z*.6).xyz*2.-1.;vec3 b2=texture2D(rB,vB.xy*7.+vB.z*5.).xyz*2.-1.;normal=normalize(normal+vec3(b.x,b.y,0.)*.34*(1.-sk)+vec3(b2.xy,0.)*mix(.03,.03,sk)); }`;
 COL.man = `diffuseColor.rgb*=mix(.88,1.10,texture2D(rN,vB.xy*vec2(.9,.4)+vB.z*.6).r)*mix(.96,1.03,texture2D(rN,vB.xy*9.+vB.z*7.).g);`;
 const LIT = {
   leaf: `{ vec3 V=normalize(vViewPosition),L=(viewMatrix*vec4(rSun,0.)).xyz;float t=pow(max(dot(-V,L),0.),3.);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.10,1.,.42)*(t*.95+.10)*rc; }`,
@@ -76,16 +78,19 @@ function groundTex(turf) {
   }
   return tex(c);
 }
+// צילומים של אדמה, דשא וסלע במקום הציור (photos.js). אותו ממוצע בהירות, ולכן הצבעים של המפה נשמרים
+let pending = null;
+export function groundPhotos(soil, turf, rock) { pending = [soil, turf, rock]; if (shared) { shared.rGrav.value = soil; shared.rTurf.value = turf; shared.rRock.value = rock; shared.rPh.value = 1; } }
 export function realize(mat, kind, sun) {
   if (!mat || !mat.isMeshStandardMaterial || mat.userData.real) return mat;
-  const M = materials(1); shared = shared || { rT: time, rSun: { value: sun }, rN: { value: M.noise }, rB: { value: M.noiseN }, rTurf: { value: null }, rGrav: { value: null } };
-  if (kind === "ground" && !shared.rTurf.value) { shared.rTurf.value = groundTex(true); shared.rGrav.value = groundTex(false); }
+  const M = materials(1); shared = shared || { rT: time, rSun: { value: sun }, rN: { value: M.noise }, rB: { value: M.noiseN }, rTurf: { value: null }, rGrav: { value: null }, rRock: { value: null }, rPh: { value: 0 } }; if (pending) groundPhotos(...pending);
+  if (kind === "ground" && !shared.rTurf.value) { shared.rTurf.value = groundTex(true); shared.rGrav.value = shared.rRock.value = groundTex(false); }
   const prev = mat.onBeforeCompile, key = kind + "|" + prev.toString(); mat.userData.real = kind; mat.customProgramCacheKey = () => level.v + key;
   mat.onBeforeCompile = (s, r) => {
     prev.call(mat, s, r); Object.assign(s.uniforms, shared);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nvarying vec3 vR,vB;varying float vG;${kind === "wall" ? "attribute float aG;" : ""}`)
       .replace("#include <project_vertex>", `#include <project_vertex>\nvB=position;{vec4 w=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nvR=(modelMatrix*w).xyz;vG=${kind === "wall" ? "aG" : "9."};}`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n#define RL ${level.v}\n` + HEAD + (kind === "ground" ? "uniform sampler2D rTurf,rGrav;" : ""))
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n#define RL ${level.v}\n` + HEAD + (kind === "ground" ? "uniform sampler2D rTurf,rGrav,rRock;uniform float rPh;" : ""))
       .replace("#include <color_fragment>", "#include <color_fragment>\n" + (level.v ? COL[kind] || "" : ""))
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + (level.v > (kind === "wall" ? 1 : 0) ? NRM[kind] || "" : ""))
       .replace("#include <aomap_fragment>", `#include <aomap_fragment>\nfloat rc=rCloud();reflectedLight.directDiffuse*=rc;reflectedLight.directSpecular*=rc;${level.v ? LIT[kind] || "" : ""}`)
@@ -101,8 +106,9 @@ export function realizeAll(root, sun) {
 // ---------- הצללה בפינות (SSAO) מתוך מפת העומק. חצי רזולוציה, טשטוש ששומר על קצוות ----------
 const VS = "varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}";
 const DEPTH = "uniform sampler2D tDepth;uniform vec2 nf,pj;varying vec2 vUv;float vz(vec2 u){float d=texture2D(tDepth,u).x;return nf.x*nf.y/(nf.y-d*(nf.y-nf.x));}vec3 vp(vec2 u){vec2 R=vec2(textureSize(tDepth,0));u=(floor(u*R)+.5)/R;float z=vz(u);return vec3((u*2.-1.)*pj*z,-z);}";
+// ובאותו מעבר גם קרני אור מהשמש וטשטוש תנועה ברכיבה (move = כמה חזק)
 export class AOPass extends Pass {
-  constructor(cam) {
+  constructor(cam, sun) {
     super(); this.cam = cam; this.nf = { value: new THREE.Vector2() }; this.pj = { value: new THREE.Vector2() }; this.px = { value: new THREE.Vector2() }; this.d = { value: null };
     const u = () => ({ tDepth: this.d, nf: this.nf, pj: this.pj, px: this.px }), o = { type: THREE.UnsignedByteType, depthBuffer: false }; this.a = new THREE.WebGLRenderTarget(2, 2, o); this.b = new THREE.WebGLRenderTarget(2, 2, o);
     const m = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
@@ -112,13 +118,24 @@ export class AOPass extends Pass {
       for(int i=0;i<14;i++){float f=(float(i)+.5)/14.,a=a0+f*24.;vec2 o=vec2(cos(a)*pj.y/pj.x,sin(a))*k*f;vec3 v=vp(vUv+o)-p;float q=dot(v,v);s+=max(0.,dot(v,n)-.012*-p.z*.12-.015)/(q+.05)*max(0.,1.-q/(R*R));}
       gl_FragColor=vec4(vec3(clamp(1.-s*.26,0.,1.)),1.);}`);
     this.m2 = m({ ...u(), tA: { value: this.a.texture } }, DEPTH + `uniform vec2 px;uniform sampler2D tA;void main(){float z=vz(vUv),s=0.,w=0.;for(int i=-2;i<2;i++)for(int j=-2;j<2;j++){vec2 u=vUv+(vec2(float(i),float(j))+.5)*px;float k=1./(.02+abs(vz(u)-z)/z);s+=texture2D(tA,u).r*k;w+=k;}gl_FragColor=vec4(vec3(s/w),1.);}`);
-    this.m3 = m({ tC: { value: null }, tA: { value: this.b.texture } }, "uniform sampler2D tC,tA;varying vec2 vUv;void main(){vec4 c=texture2D(tC,vUv);float a=texture2D(tA,vUv).r;float l=dot(c.rgb,vec3(.3,.59,.11));gl_FragColor=vec4(c.rgb*mix(vec3(1.),mix(vec3(a*.96,a*.98,a),vec3(1.),smoothstep(1.2,3.,l)),1.),c.a);}");
+    this.m3 = m({ tC: { value: null }, tA: { value: this.b.texture } }, DEPTH + `uniform sampler2D tC,tA,tR;uniform float ray,mb;uniform mat4 inv,pv;void main(){vec4 c=texture2D(tC,vUv);
+      if(mb>0.){vec3 p=vp(vUv);vec4 q=pv*(inv*vec4(p,1.));vec2 v=(vUv-q.xy/q.w*.5-.5)*mb*smoothstep(9.,16.,-p.z);float l=length(v);if(l>.045)v*=.045/l;for(int i=1;i<8;i++)c+=texture2D(tC,vUv-v*float(i)/7.);c/=8.;}
+      c.rgb+=texture2D(tR,vUv).rgb*vec3(1.,.86,.62)*ray;float a=texture2D(tA,vUv).r;float l=dot(c.rgb,vec3(.3,.59,.11));gl_FragColor=vec4(c.rgb*mix(vec3(1.),mix(vec3(a*.96,a*.98,a),vec3(1.),smoothstep(1.2,3.,l)),1.),c.a);}`);
+    this.c = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false }); this.move = 0; this.prev = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.sun = sun;
+    this.m4 = m({ ...u(), tC: { value: null }, sp: { value: new THREE.Vector2() } }, DEPTH + `uniform sampler2D tC;uniform vec2 sp;void main(){vec2 d=(sp-vUv)/28.*.85,u=vUv+d*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));vec3 s=vec3(0.);float w=1.;
+      for(int i=0;i<28;i++){vec2 q=clamp(u,0.,1.);if(texture2D(tDepth,q).x>.99999)s+=clamp(texture2D(tC,q).rgb-.62,0.,1.6)*w;w*=.955;u+=d;}gl_FragColor=vec4(s/28.,1.);}`);
+    Object.assign(this.m3.uniforms, u(), { tR: { value: this.c.texture }, ray: { value: 0 }, mb: { value: 0 }, inv: { value: new THREE.Matrix4() }, pv: { value: this.prev } });
     this.q = new FullScreenQuad();
   }
-  setSize(w, h) { const W = Math.max(2, w >> 1), H = Math.max(2, h >> 1); this.a.setSize(W, H); this.b.setSize(W, H); this.px.value.set(1 / W, 1 / H); }
+  setSize(w, h) { const W = Math.max(2, w >> 1), H = Math.max(2, h >> 1); this.a.setSize(W, H); this.b.setSize(W, H); this.c.setSize(W, H); this.px.value.set(1 / W, 1 / H); }
   render(r, write, read) {
     const c = this.cam; this.d.value = read.depthTexture; this.nf.value.set(c.near, c.far); const t = Math.tan(c.fov * Math.PI / 360); this.pj.value.set(t * c.aspect, t);
-    const go = (m, to) => { this.q.material = m; r.setRenderTarget(to); this.q.render(r); }; go(this.m1, this.a); go(this.m2, this.b); this.m3.uniforms.tC.value = read.texture; go(this.m3, this.renderToScreen ? null : write);
+    const go = (m, to) => { this.q.material = m; r.setRenderTarget(to); this.q.render(r); }; go(this.m1, this.a); go(this.m2, this.b);
+    // השמש על המסך. הקרניים נראות רק כשמסתכלים לכיוון שלה
+    const U = this.m3.uniforms, f = this.f = this.f || new THREE.Vector3(), s = this.s = this.s || new THREE.Vector4(); this.vp.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); c.getWorldDirection(f);
+    const k = Math.max(0, f.x * this.sun.x + f.z * this.sun.z - .1) * .34; U.ray.value = k; if (k > 0) { s.set(this.sun.x, this.sun.y, this.sun.z, 0).applyMatrix4(this.vp); this.m4.uniforms.sp.value.set(s.x / s.w * .5 + .5, Math.min(s.y / s.w * .5 + .5, 1.6)); this.m4.uniforms.tC.value = read.texture; go(this.m4, this.c); }
+    U.mb.value = this.move; U.inv.value.copy(c.matrixWorld);
+    this.m3.uniforms.tC.value = read.texture; go(this.m3, this.renderToScreen ? null : write); this.prev.copy(this.vp);
   }
-  dispose() { this.a.dispose(); this.b.dispose(); this.m1.dispose(); this.m2.dispose(); this.m3.dispose(); this.q.dispose(); }
+  dispose() { this.a.dispose(); this.b.dispose(); this.c.dispose(); this.m4.dispose(); this.m1.dispose(); this.m2.dispose(); this.m3.dispose(); this.q.dispose(); }
 }

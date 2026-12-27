@@ -1,4 +1,4 @@
-// חומרים, טקסטורות ומבנים לעולם התלת מימד. הכול מצויר בקוד (קנבס), בלי תמונות מקובץ.
+// חומרים, טקסטורות ומבנים לעולם התלת מימד. הכול מצויר בקוד (קנבס), ו-photos.js מחליף חלק מהמרקמים בצילומים.
 // כל מבנה נבנה סביב (0,0) כשהחזית פונה לדרום (+z), כי השחקן מגיע למקום מלמטה, כמו במפה.
 // הגאומטריה הקבועה מאוחדת לפי חומר, ולכן עולם שלם הוא כמה עשרות קריאות ציור.
 import * as THREE from "../../vendor/three/three.module.min.js";
@@ -39,8 +39,9 @@ function grain() {
   x.putImageData(im, 0, 0); return grainC = c;
 }
 // draw(ctx, mode, w, h): mode "c" = צבע, "h" = גובה (לבליטות), "r" = חספוס (ירוק) ומתכתיות (כחול)
-function pbr(w, h, draw, k = 3) {
-  const cv = m => { const [c, x] = canvas(w, h), s0 = seed; draw(x, m, w, h); if (m !== "r") { x.globalCompositeOperation = "soft-light"; x.globalAlpha = m === "c" ? .5 : .32; x.drawImage(grain(), 0, 0); x.drawImage(grain(), 256, 0); x.drawImage(grain(), 0, 256); x.drawImage(grain(), 256, 256); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; } seed = s0; return c; };
+// up = פי כמה פיקסלים (הציור עצמו באותן מידות)
+function pbr(w, h, draw, k = 3, up = 1) {
+  const cv = m => { const [c, x] = canvas(w * up, h * up), s0 = seed; x.scale(up, up); x.imageSmoothingQuality = "high"; draw(x, m, w, h); if (m !== "r" && up === 1) { x.globalCompositeOperation = "soft-light"; x.globalAlpha = m === "c" ? .5 : .32; x.drawImage(grain(), 0, 0); x.drawImage(grain(), 256, 0); x.drawImage(grain(), 0, 256); x.drawImage(grain(), 256, 256); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; } seed = s0; return c; };
   const c = cv("c"), n = toNormal(cv("h"), k), r = tex(cv("r"), false); seed = (seed * 31 + 17) % 2147483647 || 7;
   return { map: tex(c), normalMap: tex(n, false), roughnessMap: r, metalnessMap: r, roughness: 1, metalness: 1 };
 }
@@ -58,9 +59,12 @@ function blocks(x, m, w, h, base, bh, vary = .16) {
   }
 }
 // חזית עם חלון אחד בכל יחידה (3.2 על 3.3 מטר)
-function facade(base, shutter, arch) {
+const FACADES = [[[222, 202, 164], "#4a6b52"], [[212, 190, 152], null, true], [[230, 214, 184], "#2f5f86"]];
+// photo = צילום של קיר במקום האבנים המצוירות. החלון והתריסים מצוירים מעליו
+function facade([base, shutter, arch], photo) {
   return pbr(256, 264, (x, m, w, h) => {
-    x.fillStyle = G(m, `rgb(${base.map(v => v * .7 | 0)})`, 60, 255); x.fillRect(0, 0, w, h); blocks(x, m, w, h, base, 22);
+    if (photo) { if (m === "c") x.drawImage(photo, 0, 0, w, h); else { x.fillStyle = G(m, "", 190, 225); x.fillRect(0, 0, w, h); } }
+    else { x.fillStyle = G(m, `rgb(${base.map(v => v * .7 | 0)})`, 60, 255); x.fillRect(0, 0, w, h); blocks(x, m, w, h, base, 22); }
     const wx = 88, wy = 70, ww = 80, wh = 122;
     const shape = p => { x.beginPath(); if (arch) { x.moveTo(wx - p, wy + wh); x.lineTo(wx - p, wy + 34); x.arc(wx + ww / 2, wy + 34, ww / 2 + p, PI, 0); x.lineTo(wx + ww + p, wy + wh); } else x.rect(wx - p, wy - p, ww + 2 * p, wh + p); x.fill(); };
     x.fillStyle = G(m, "#e8dcc2", 235, 205); shape(10); x.fillRect(wx - 15, wy + wh, ww + 30, 10);
@@ -69,7 +73,13 @@ function facade(base, shutter, arch) {
     x.fillStyle = G(m, "#6b4a2c", 120, 180); x.fillRect(wx + ww / 2 - 3, wy - (arch ? 4 : 0), 6, wh); x.fillRect(wx, wy + wh * .45, ww, 5);
     if (shutter) for (const sx of [wx - 48, wx + ww + 8]) { x.fillStyle = G(m, shutter, 180, 170); x.fillRect(sx, wy + 6, 40, wh - 6); for (let k = 12; k < wh; k += 9) { x.fillStyle = m === "c" ? "rgba(0,0,0,.24)" : m === "h" ? "rgb(110,110,110)" : "rgb(0,160,0)"; x.fillRect(sx + 4, wy + k, 32, 3); } }
     if (m === "c") { const g = x.createLinearGradient(0, wy + wh, 0, h); g.addColorStop(0, "rgba(80,60,40,.25)"); g.addColorStop(1, "rgba(80,60,40,0)"); x.fillStyle = g; x.fillRect(wx - 6, wy + wh + 10, ww + 12, h); }
-  }, 4);
+  }, 4, photo ? 2 : 1);
+}
+// אותה חזית עם צילום: הצבע והבליטות של האבן מהצילום, ואזור החלון מהציור
+export function facadePhoto(mat, i, color, normal) {
+  const t = facade(FACADES[i], color), old = [mat.map, mat.normalMap, mat.roughnessMap], n = t.normalMap.image, [c, x] = canvas(n.width, n.height), s = n.width / 256, r = FACADES[i][1] ? [38, 58, 180, 146] : [71, 58, 114, 146];
+  x.drawImage(normal, 0, 0, c.width, c.height); x.drawImage(n, ...r.map(v => v * s), ...r.map(v => v * s)); t.normalMap.dispose(); t.normalMap = tex(c, false);
+  Object.assign(mat, t); old.forEach(q => q && q.dispose());
 }
 const stoneTex = (base, bh, size = 512, vary) => pbr(size, size, (x, m, w, h) => { x.fillStyle = G(m, `rgb(${base.map(v => v * .66 | 0)})`, 50, 255); x.fillRect(0, 0, w, h); blocks(x, m, w, h, base, bh, vary); }, 4);
 const planks = c => pbr(256, 256, (x, m, w, h) => { for (let i = 0; i < 8; i++) { const v = .78 + rnd() * .3; x.fillStyle = G(m, `rgb(${c.map(q => q * v | 0)})`, 170 + rnd() * 30 | 0, 210); x.fillRect(0, i * 32 + 1, w, 30); for (let k = 0; k < 16; k++) { x.fillStyle = m === "c" ? `rgba(40,22,8,${rnd() * .22})` : m === "h" ? `rgba(0,0,0,${rnd() * .3})` : "rgba(0,0,0,0)"; x.fillRect(rnd() * w, i * 32 + 2 + rnd() * 27, 30 + rnd() * 120, 1.2); } } }, 3);
@@ -85,7 +95,7 @@ export function materials(quality) {
   const cache = {};
   const gt = noiseTex();
   lib = {
-    facade: [facade([222, 202, 164], "#4a6b52"), facade([212, 190, 152], null, true), facade([230, 214, 184], "#2f5f86")].map(t => std(t)),
+    facade: FACADES.map(f => std(facade(f))),
     stone: std(stoneTex([222, 203, 167], 64)), herod: std(stoneTex([214, 196, 160], 512 / 6, 512, .15)), glaze: std(stoneTex([34, 92, 160], 32, 256, .34)), basalt: std(stoneTex([92, 88, 86], 64)),
     mudbrick: std(stoneTex([196, 156, 108], 32)), brick: std(stoneTex([150, 66, 46], 21)), plaster: std(pbr(256, 256, (x, m, w, h) => { x.fillStyle = G(m, "rgb(232,225,209)", 160, 235); x.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { const X = rnd() * w, Y = rnd() * h, r = 14 + rnd() * 40, a = rnd() * .07; for (const [q, t] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { const g = x.createRadialGradient(X + q, Y + t, 0, X + q, Y + t, r); g.addColorStop(0, m === "c" ? `rgba(128,104,72,${a})` : m === "h" ? `rgba(0,0,0,${a * 2})` : "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(X + q - r, Y + t - r, 2 * r, 2 * r); } } }, 2)), rose: std(stoneTex([206, 142, 108], 256, 256, .08)),
     wood: std(planks([132, 88, 52])), darkwood: std(planks([82, 54, 36])), pier: std(planks([150, 116, 80])), roof: std(tiles([178, 84, 52])), slate: std(tiles([86, 92, 104])),
