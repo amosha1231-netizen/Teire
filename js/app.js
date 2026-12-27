@@ -176,7 +176,7 @@
       <div class="food-big">🍎🍞🍇</div>
       <h2>✨ ניצוצות קדושה בדרכים</h2>
       <p>במפה מפוזרים מאכלים. כשאוכלים בברכה, מתקנים את ניצוצות הקדושה שבתוכם!</p>
-      <p>הקישו על מאכל, ענו <b>מה מברכים עליו</b>, ואם צדקתם הדמות אוכלת ומקבלת <b>⚡ אנרגיה</b> ו<b>💪 כוח</b> ללכת מהר.</p>
+      <p>${use3D() ? "גשו אל" : "הקישו על"} מאכל, ענו <b>מה מברכים עליו</b>, ואם צדקתם הדמות אוכלת ומקבלת <b>⚡ אנרגיה</b> ו<b>💪 כוח</b> ללכת מהר.</p>
       <p class="small muted">הליכה מעייפת: כשהאנרגיה נגמרת הדמות הולכת לאט 😴. לימוד בלבד, למעשה שואלים רב.</p>
       <button class="btn gold big-btn" data-close>יוצאים לדרך 🚶</button>`);
   }
@@ -803,6 +803,10 @@
       ["tour", "🎓", "הדרכה למתחילים", "לראות שוב איך משחקים"],
       ["share", "📤", "שתפו את המשחק", "שלחו לחברים"],
     ];
+    items.splice(2, 0, ["#/me", "👕", "הדמות והחנות", "בגדים, כובעים ופריטים"], ["#/rides", "🐎", "האורווה והמוסך", rideNow() ? rideNow().name : ""]);
+    items.push(["#/suggest", "✍️", "הציעו שאלה", ""]);
+    if (!document.documentElement.classList.contains("in-app") && !document.body.classList.contains("in-app")) items.push(["#/admin", "🔑", "ניהול", ""]);
+    if (has3D()) items.push(["view", "🎥", "תצוגת המפה", wants3D() ? "מאחורי השחקן (תלת מימד)" : "מלמעלה"]);
     if (window.TeirePerf) items.push(["lite", "🔋", "מצב חסכוני", liteLabel()]);
     const wrap = document.createElement("div");
     wrap.className = "menu-wrap";
@@ -816,7 +820,7 @@
         </div>
         <nav class="menu-list">
           ${items.map(([href, icon, title, sub]) => `
-            <a class="menu-item" href="${href === "tour" || href === "share" || href === "lite" ? "#/" : href}" ${href === "tour" ? `data-tour="1"` : href === "share" ? `data-share="1"` : href === "lite" ? `data-lite="1"` : ""}>
+            <a class="menu-item" href="${href === "tour" || href === "share" || href === "lite" || href === "view" ? "#/" : href}" ${href === "tour" ? `data-tour="1"` : href === "share" ? `data-share="1"` : href === "lite" ? `data-lite="1"` : href === "view" ? `data-view="1"` : ""}>
               <span class="menu-ic">${icon}</span><span class="menu-t">${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="menu-arrow">‹</span>
             </a>`).join("")}
         </nav>
@@ -829,6 +833,12 @@
     wrap.querySelectorAll(".menu-item").forEach(a => a.addEventListener("click", ev => {
       const tour = a.dataset.tour;
       closeMenu();
+      if (a.dataset.view) {
+        ev.preventDefault();
+        try { localStorage.setItem(VIEW_KEY, wants3D() ? "2d" : "3d"); } catch (e) { /* ignore */ }
+        no3D = false; route();
+        return;
+      }
       if (a.dataset.lite) {
         ev.preventDefault();
         TeirePerf.next();
@@ -867,7 +877,12 @@
     { sel: null, text: () => `זהו, אתה מוכן! הנה מתנה לדרך: ${TOUR_GIFT} מטבעות 🪙. בהצלחה במסע!`, last: true },
   ];
   // מי שכבר קיבל את המתנה רואה את ההדרכה בלי המשבצת האחרונה של הכסף
-  const tourSteps = () => player.tourGift ? TOUR.filter(s => !s.last) : TOUR;
+  // בתלת מימד מסבירים את הג'ויסטיק, המצלמה והמפה הקטנה במקום את המפה שמלמעלה
+  const TOUR3D = [
+    { sel: null, text: () => "זה אתה, באמצע המסך! הולכים עם האצבע בצד שמאל של המסך, או עם החיצים במקלדת. גוררים בצד ימין כדי להסתכל מסביב." },
+    { sel: ".w3-mini", text: () => "כאן המפה. מקישים עליה, בוחרים מקום, והדמות הולכת לשם לבד או מגיעה בנסיעה מהירה. ליד הדלת יש טבעת זוהרת: נכנסים אליה ולוחצים על הכניסה." },
+  ];
+  const tourSteps = () => { const s = player.tourGift ? TOUR.filter(q => !q.last) : TOUR; return document.body.classList.contains("w3-on") ? [s[0], ...TOUR3D, ...s.filter(q => q.sel === "#hud" || q.sel === "#menuBtn" || q.last)] : s; };
   function startTour() {
     document.querySelectorAll(".tour").forEach(e => e.remove());
     if (typeof player.tour !== "number" || !document.getElementById("city")) return;
@@ -952,6 +967,7 @@
   let cityLoop = null, townPeers = null;
   function stopCity() {
     if (townPeers) { townPeers.leave(); townPeers = null; }
+    if (cityLoop && cityLoop.world3d) { cityLoop.stop(); cityLoop = null; }
     if (cityLoop) {
       cancelAnimationFrame(cityLoop.raf); window.removeEventListener("keydown", cityLoop.onKey); window.removeEventListener("keyup", cityLoop.onKey);
       if (cityLoop.ro) cityLoop.ro.disconnect();
@@ -959,7 +975,7 @@
       if (cityLoop.watch) cityLoop.watch.stop();
       cityLoop = null;
     }
-    document.body.classList.remove("in-city");
+    document.body.classList.remove("in-city", "w3-on");
   }
 
   // מידע על מקום במפה: האם פתוח, כמה כוכבים ולאן נכנסים
@@ -1057,11 +1073,13 @@
       </div>`;
 
     mapScenery.paintShadow(document.getElementById("mapShadow"));
-    if (typeof player.tour === "number") setTimeout(startTour, 600);
+    if (typeof player.tour === "number") { if (!use3D()) setTimeout(startTour, 600); } // בתלת מימד ההדרכה מתחילה כשהעולם מוכן
     else if (!player.foodIntro && FOOD_NAMES().length) setTimeout(foodIntro, 700);
     else Parasha.ready.then(() => setTimeout(offerWeekly, 700));
     startWalker({
       W, H, pos,
+      world: { key: "land", map: City, next: nextStop, foods: () => foodSpots().map(f => ({ slot: f.slot, x: f.x, y: f.y, icon: f.food.icon, name: f.food.name })),
+        state: id => { const L = City.byId(id), i = locInfo(L); return { open: i.open && !i.soon, stars: i.stars, desc: L.desc }; } },
       savePos: p => { player.pos = p; savePlayer(); },
       onFood(fEl, walkTo) {
         const sp = foodSpots().find(s => s.slot === fEl.dataset.slot);
@@ -1088,10 +1106,84 @@
   // הדמות זזה ב-transform (ולא ב-left/top), כדי שהדפדפן לא יחשב מחדש את כל העמוד בכל צעד
   const mePlace = p => `transform:translate(${p.x}px,${p.y}px) translate(-50%,-100%)`;
 
+  // ---------- תלת מימד: רואים את השחקן מאחור (js/world3d) ----------
+  // זו ברירת המחדל. בתפריט אפשר לחזור למפה מלמעלה, וטלפון בלי WebGL2 מקבל אותה לבד.
+  const VIEW_KEY = "teire.view";
+  let no3D = false;
+  const has3D = (() => { let v; return () => { if (v === undefined) { try { const c = document.createElement("canvas").getContext("webgl2"); v = !!c; if (c) { const x = c.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } } catch (e) { v = false; } } return v; }; })();
+  const wants3D = () => { try { return localStorage.getItem(VIEW_KEY) !== "2d"; } catch (e) { return true; } };
+  const use3D = () => !no3D && wants3D() && has3D();
+
+  // המשימה הבאה במסע: המקום הראשון שפתוח ועוד אין בו כוכבים
+  function nextStop() {
+    const p = PLACES.find((q, i) => !q.soon && isOpen(i) && !player.stars[q.id] && locOfTorah(q.id));
+    return p ? locOfTorah(p.id).id : null;
+  }
+
+  function start3D({ W, H, pos, savePos, onBuilding, onFood, onMove, onLeave, world: w3 }) {
+    const city = document.getElementById("city"), world = document.getElementById("world"), me = document.getElementById("me");
+    document.body.classList.add("w3-on"); city.classList.add("w3");
+    const root = document.createElement("div"); root.className = "w3-root"; city.appendChild(root);
+    let g = null, dead = false;
+    const loop = { raf: 0, world3d: true, stop() { dead = true; if (g) g.stop(); } };
+    cityLoop = loop;
+    meState = ""; refreshMe();
+    const now = (x, y, cb) => { if (cb) cb(); }; // כבר עומדים בדלת: לא צריך ללכת, רק להיכנס
+    const bld = id => world.querySelector(`.bld[data-b="${CSS.escape(id)}"]`);
+
+    // ---- המפה הגדולה: המפה המצוירת מלמעלה, לבחירת יעד ----
+    const view = { x: 0, y: 0, k: 1 };
+    const place = () => {
+      const cw = city.clientWidth, ch = city.clientHeight, w = W * view.k, h = H * view.k;
+      view.x = w <= cw ? (cw - w) / 2 : Math.min(0, Math.max(cw - w, view.x)); view.y = h <= ch ? (ch - h) / 2 : Math.min(0, Math.max(ch - h, view.y));
+      world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`;
+    };
+    function openMap() {
+      if (!g || !g.pos) return;
+      const p = g.pos(); pos.x = p.x; pos.y = p.y; me.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%)`; me.style.zIndex = 5000;
+      g.pause(true); city.classList.add("bigmap");
+      view.k = Math.max(.52, Math.min(.8, city.clientWidth / W)); view.x = city.clientWidth / 2 - p.x * view.k; view.y = city.clientHeight / 2 - p.y * view.k; place();
+      if (!city.querySelector(".w3-map-ui")) city.insertAdjacentHTML("beforeend", `<div class="w3-map-ui"><b>לאן הולכים?</b><button type="button" class="w3-map-x" aria-label="סגירת המפה">✕</button></div><div class="w3-map-card card" hidden></div>`);
+      city.querySelector(".w3-map-x").onclick = closeMap; city.querySelector(".w3-map-card").hidden = true;
+    }
+    function closeMap() { city.classList.remove("bigmap"); if (g && g.pause) g.pause(false); }
+    function pickOnMap(id) {
+      const el = bld(id), card = city.querySelector(".w3-map-card"), st = w3.state(id) || {}, name = el.querySelector(".bld-name").textContent.replace(/[★⚔️]/gu, "").trim();
+      card.innerHTML = `<h3>${esc(name)}</h3>${st.desc ? `<p class="small muted">${esc(st.desc)}</p>` : ""}<div class="w3-map-btns"><button type="button" class="btn gold" data-go="walk">ללכת לשם</button><button type="button" class="btn ghost" data-go="fast">נסיעה מהירה</button></div>`;
+      card.hidden = false;
+      card.querySelector("[data-go=walk]").onclick = () => { closeMap(); g.goTo(id); };
+      card.querySelector("[data-go=fast]").onclick = () => { closeMap(); g.teleport(id); };
+    }
+    let drag = null, moved = 0;
+    city.addEventListener("pointerdown", ev => { if (city.classList.contains("bigmap") && ev.target.closest("#world")) { drag = { x: ev.clientX, y: ev.clientY }; moved = 0; } });
+    city.addEventListener("pointermove", ev => { if (!drag) return; const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; drag = { x: ev.clientX, y: ev.clientY }; moved += Math.abs(dx) + Math.abs(dy); view.x += dx; view.y += dy; place(); });
+    const drop = () => { drag = null; }; city.addEventListener("pointerup", drop); city.addEventListener("pointerleave", drop); city.addEventListener("pointercancel", drop);
+    city.addEventListener("click", ev => { if (!city.classList.contains("bigmap") || moved > 10) return; const b = ev.target.closest(".bld"); if (b) pickOnMap(b.dataset.b); else if (ev.target.closest("#world")) city.querySelector(".w3-map-card").hidden = true; });
+
+    const failed = err => { console.error(err); if (dead) return; if (g) g.stop(); no3D = true; toast("התלת מימד לא נטען, עוברים למפה מלמעלה"); route(); };
+    import("./world3d/main.js").then(m => dead ? null : m.open({
+      root, key: w3.key, map: w3.map, town: !!w3.town, pos, savePos, handle: api => { g = api; }, toast, openMap,
+      player: { look: player.look, name: player.name },
+      tired: () => Food.tired(player), boosted: () => Food.boosted(player), speed: () => Food.speed(player),
+      rideId: rideNow() ? rideNow().id : null, rideSpeed: rideSpeed(),
+      state: w3.state, next: w3.next, foods: w3.foods, peers: w3.peers,
+      onFood(slot) { const el = [...world.querySelectorAll(".food")].find(e => e.dataset.slot === slot); if (el) onFood(el, now); },
+      onEnter(id) { const el = bld(id); if (el) onBuilding(el, now); },
+      onMove(p) { if (onLeave) onLeave(); if (onMove) onMove(p, null); },
+      onWalk(px) { if (Food.walk(player, px)) energyTick(); },
+      onReady(api) { if (dead) api.stop(); else if (typeof player.tour === "number") startTour(); },
+    })).catch(failed);
+    // מאכל שנאכל או ברח נעלם גם מהעולם
+    if (w3.foods) loop.foodWatch = new MutationObserver(() => { if (g && g.reloadFoods) g.reloadFoods(); });
+    if (loop.foodWatch) { loop.foodWatch.observe(world, { childList: true }); const stop = loop.stop; loop.stop = () => { loop.foodWatch.disconnect(); stop(); }; }
+  }
+
   // מנוע ההליכה, משותף למפת הארץ ולעולמות שבתוך הערים.
   // onBuilding(el, walkTo) נקרא בלחיצה על מקום; blocked = מלבנים שהדמות עוקפת ולא נכנסת אליהם.
   // onMove(pos, target) מדווח על תזוזה (למשל לשחקנים אחרים באותה עיירה); target = null כשהדמות עומדת.
-  function startWalker({ W, H, pos, savePos, onBuilding, onFood, onGround, onMove, blocked = [] }) {
+  function startWalker(opts) {
+    if (opts.world && use3D()) return start3D(opts);
+    const { W, H, pos, savePos, onBuilding, onFood, onGround, onMove, blocked = [] } = opts;
     const city = document.getElementById("city"), world = document.getElementById("world");
     const me = document.getElementById("me"), body = me.querySelector(".me-body"), tgt = document.getElementById("target");
     const sky = document.getElementById("sky");
@@ -1317,6 +1409,13 @@
     }
     startWalker({
       W: T.W, H: T.H, pos, blocked: T.blocked,
+      world: { key: id === "sea" ? "sea-" + T.from : id, map: T, town: true,
+        peers: () => [...document.querySelectorAll("#world > .me.other")].map(e => e._p).filter(Boolean),
+        state: sid => {
+          const sp = T.spots.find(x => x.id === sid), pl = sp && sp.href && sp.href.startsWith("#/place/") && placeById(sp.href.slice(8));
+          return { open: !pl || isOpen(PLACES.indexOf(pl)), stars: pl ? player.stars[pl.id] || 0 : 0, desc: pl ? pl.desc : "" };
+        } },
+      onLeave: hideInfo,
       savePos: p => { player.townPos[id] = p; savePlayer(); },
       onMove: (p, t) => townPeers && townPeers.move(p, t),
       onGround: hideInfo,
@@ -1409,6 +1508,7 @@
           el.innerHTML = `<span class="me-name">${esc(p.soul ? "🕯️ " + p.soul : p.name)}</span><span class="me-body">${avatarSVG(p.look, 46)}</span><span class="me-shadow"></span>`;
           world.appendChild(el); els[p.id] = el;
         }
+        el._p = p; // גם העולם בתלת מימד קורא מכאן (js/world3d/main.js)
         const key = [p.x, p.y, p.tx, p.ty].join();
         if (el._key !== key) { el._key = key; place(el, p); }
       });

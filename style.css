@@ -1196,6 +1196,58 @@ body.using-pad .bld:focus { transform: translate(-50%, -50%) scale(1.08); }
 .closed-en { margin: 28px auto 0; max-width: 460px; text-align: left; font-size: .95rem; line-height: 1.55; color: #e0e7ff;
   background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 14px; padding: 12px 16px; }
 
+/* ---------- העולם בתלת מימד (js/world3d): השחקן מאחור, כמו במשחקי עולם פתוח ---------- */
+body.w3-on { background: #0c101a; }
+body.w3-on .bottomnav { display: none; }
+body.w3-on .topbar { position: fixed; left: 0; right: 0; background: linear-gradient(180deg, rgba(8,12,22,.72), rgba(8,12,22,0)); box-shadow: none; border: 0; padding-bottom: 22px; pointer-events: none; z-index: 21; }
+body.w3-on .topbar > * { pointer-events: auto; }
+.city.w3 { top: 0 !important; bottom: 0; background: #10141f; touch-action: none; }
+.city.w3 > :not(.w3-root):not(.town-info):not(.peers-chip) { display: none; }
+.city.w3 .town-info { z-index: 9; }
+.city.w3 .peers-chip { z-index: 7; top: calc(66px + env(safe-area-inset-top)); bottom: auto; left: 50%; transform: translateX(-50%); }
+.w3-root { position: absolute; inset: 0; overflow: hidden; direction: ltr; }
+.w3-canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; touch-action: none; cursor: grab; }
+.w3-canvas:active { cursor: grabbing; }
+.w3-load { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #26324a, #0c101a 70%); color: #fff; transition: opacity .45s; direction: rtl; }
+.w3-load.out { opacity: 0; pointer-events: none; }
+.w3-load-in { text-align: center; }
+.w3-load b { display: block; font: 700 2.4rem "Frank Ruhl Libre", serif; margin-bottom: 18px; }
+.w3-bar { width: min(260px, 60vw); height: 4px; border-radius: 4px; background: rgba(255,255,255,.18); overflow: hidden; }
+.w3-bar i { display: block; height: 100%; background: #ffc93c; transform: scaleX(0); transform-origin: right; transition: transform .25s; }
+.w3-hud > * { position: absolute; z-index: 3; }
+.w3-mini { left: calc(12px + env(safe-area-inset-left)); top: calc(64px + env(safe-area-inset-top)); width: 116px; height: 116px; padding: 0; border: 0; background: none; border-radius: 50%; box-shadow: 0 0 0 3px rgba(12,16,26,.82), 0 6px 20px rgba(0,0,0,.4); cursor: pointer; }
+.w3-mini canvas { width: 100%; height: 100%; display: block; border-radius: 50%; }
+.w3-mini span { position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%); background: #0c101a; color: #fff; font: 700 .75rem Rubik, sans-serif; padding: 2px 11px; border-radius: 99px; }
+.w3-task { left: 50%; transform: translateX(-50%); bottom: calc(26px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 9px; direction: rtl; color: #fff; font-size: 1.05rem; font-weight: 500; white-space: nowrap; max-width: 94vw; pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 12px rgba(0,0,0,.7); }
+.w3-task[hidden], .w3-enter[hidden], .w3-b[hidden], .w3-credit[hidden], .w3-hud[hidden] { display: none; }
+.w3-task b { color: #ffc93c; }
+.w3-task i { flex: none; width: 0; height: 0; border: 8px solid transparent; border-top: 0; border-bottom: 17px solid #ffc93c; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+.w3-enter { left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom)); direction: rtl; font: inherit; font-size: 1.1rem; color: #221800; background: #ffc93c; border: 0; border-radius: 14px; padding: 14px 24px; min-height: 52px; max-width: min(62vw, 420px); cursor: pointer; box-shadow: 0 6px 22px rgba(0,0,0,.4); animation: w3in .2s ease-out; }
+.w3-enter b { font-weight: 800; }
+.w3-enter.locked { background: #3a4256; color: #e6e9f0; }
+.w3-enter:active { transform: translateX(-50%) scale(.97); }
+@keyframes w3in { from { opacity: 0; translate: 0 10px; } }
+.w3-stick { left: calc(24px + env(safe-area-inset-left)); bottom: calc(76px + env(safe-area-inset-bottom)); width: 116px; height: 116px; border-radius: 50%; background: rgba(12,16,26,.26); border: 2px solid rgba(255,255,255,.42); pointer-events: none; opacity: .75; }
+.w3-stick.on { transform: translate(-50%, -50%); opacity: 1; }
+.w3-stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(255,255,255,.88); box-shadow: 0 3px 10px rgba(0,0,0,.35); }
+.w3-btns { right: calc(18px + env(safe-area-inset-right)); bottom: calc(80px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+.w3-b { width: 60px; height: 60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.42); background: rgba(12,16,26,.5); color: #fff; padding: 0; display: grid; place-items: center; cursor: pointer; }
+.w3-b svg { width: 29px; height: 29px; }
+.w3-b:active { background: #ffc93c; color: #221800; }
+.w3-credit { right: 10px; bottom: calc(5px + env(safe-area-inset-bottom)); font-size: .625rem; color: rgba(255,255,255,.7); direction: rtl; pointer-events: none; }
+@media (hover: hover) and (pointer: fine) { .w3-stick { display: none; } .w3-mini { width: 168px; height: 168px; top: auto; bottom: 34px; left: 22px; } .w3-btns { bottom: 34px; } }
+.city.w3.bigmap > .world { display: block; z-index: 10; }
+.city.w3.bigmap .food { pointer-events: none; }
+.city.w3.bigmap { cursor: grab; }
+.city.w3.bigmap .bld-name { font-size: 1.25rem; }
+.city.w3.bigmap .w3-root { visibility: hidden; }
+.city.w3.bigmap > .w3-map-ui { position: absolute; z-index: 12; top: calc(58px + env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+.w3-map-ui b { background: rgba(12,16,26,.86); color: #fff; padding: 9px 18px; border-radius: 12px; }
+.w3-map-x { pointer-events: auto; width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(12,16,26,.86); color: #fff; font-size: 1.1rem; cursor: pointer; }
+.city.w3.bigmap > .w3-map-card:not([hidden]) { display: block; position: absolute; z-index: 12; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 24px)); margin: 0; text-align: center; }
+.w3-map-card p { margin: 0 0 10px; }
+.w3-map-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
 /* ---------- מהירות (js/perf.js) ---------- */
 /* צל היבשה מצויר פעם אחת לתמונה מטושטשת (במקום מסנן טשטוש על כל המפה, שהיה כבד מאוד באייפון) */
 .map-shadow { position: absolute; top: 0; left: 0; pointer-events: none; }
