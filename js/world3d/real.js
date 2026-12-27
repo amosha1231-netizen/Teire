@@ -9,17 +9,22 @@ const { floor } = Math;
 import { materials, tex, rnd } from "./build.js";
 
 export const time = { value: 0 };
+export const level = { v: 2 }; // כמו האיכות ב-main.js: 2 = הכול, 1 = טלפון (פחות דגימות), 0 = חסכוני (רק ערפל)
 const HEAD = `
 varying vec3 vR,vB;varying float vG;uniform float rT;uniform vec3 rSun;uniform sampler2D rN,rB;
 float rCloud(){
-#ifndef USE_FOG
+#if !defined(USE_FOG) || RL<1
 return 1.;
+#elif RL<2
+return mix(.50,1.,smoothstep(.40,.56,texture2D(rN,vR.xz*.0021+vec2(rT*.0011,rT*.0006)).b));
+#else
+return mix(.50,1.,smoothstep(.40,.56,texture2D(rN,vR.xz*.0021+vec2(rT*.0011,rT*.0006)).b*.65+texture2D(rN,vR.xz*.009).r*.35));
 #endif
-return mix(.50,1.,smoothstep(.40,.56,texture2D(rN,vR.xz*.0021+vec2(rT*.0011,rT*.0006)).b*.65+texture2D(rN,vR.xz*.009).r*.35));}
+}
 `;
 const FOG = `
 { vec3 ry=vR-cameraPosition;float dd=length(ry);float s=pow(max(dot(ry/dd,rSun),0.),5.);
-  float f=fogNear>1000.?0.:max(1.-exp(-dd*.0030*(.30+.90*exp(-max(vR.y,0.)*.07))),smoothstep(fogNear,fogFar,dd));
+  float f=fogNear>1000.?0.:max(1.-exp(-dd*.0019*(.30+.90*exp(-max(vR.y,0.)*.07))),smoothstep(fogNear,fogFar,dd));
   gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(vec3(.66,.72,.78),vec3(1.12,.86,.58),s*.8),f*FOGK); }
 `;
 const NRM = {
@@ -27,12 +32,24 @@ const NRM = {
     vec3 w=an.y>.7?vec3(b.x,0.,b.y):an.x>an.z?vec3(0.,b.y,b.x):vec3(b.x,b.y,0.);normal=normalize(normal+(viewMatrix*vec4(w,0.)).xyz*.42*fd); }`,
 };
 const COL = {
-  wall: `{ vec2 u=vec2(vR.x+vR.z,vR.y);float a=texture2D(rN,u*.031).r,b=texture2D(rN,u*vec2(.31,.024)+.37).r,c=texture2D(rN,u*.37).g;
+  wall: `{ vec2 u=vec2(vR.x+vR.z,vR.y);
+#if RL>1
+float a=texture2D(rN,u*.031).r,b=texture2D(rN,u*vec2(.31,.024)+.37).r,c=texture2D(rN,u*.37).g;
+#else
+float a=texture2D(rN,u*.031).r,b=texture2D(rN,u*vec2(.31,.024)+.37).r,c=.45;
+#endif
+
     diffuseColor.rgb*=mix(.70,1.22,a)*mix(.84,1.14,c);
     diffuseColor.rgb*=mix(vec3(1.),vec3(.62,.56,.47),smoothstep(.47,.70,b)*.55);
     float g=1.-smoothstep(0.,1.7,vG+(a-.45)*2.2);diffuseColor.rgb*=mix(vec3(1.),vec3(.52,.47,.37),g*.70)*mix(.62,1.,smoothstep(-.05,.42,vG)); }`,
   ground: `{ float gr=smoothstep(.02,.16,(diffuseColor.g-diffuseColor.r)/max(diffuseColor.g,.02)+(texture2D(rN,vR.xz*.13).r-.45)*.30);
-    float fd=1.-smoothstep(14.,70.,length(vR-cameraPosition));vec3 t=texture2D(rTurf,vR.xz*.42).rgb*.6+texture2D(rTurf,vR.zx*.171).rgb*.4,p=texture2D(rGrav,vR.xz*.36).rgb*.62+texture2D(rGrav,vR.zx*.147).rgb*.38;
+    float fd=1.-smoothstep(14.,70.,length(vR-cameraPosition));
+#if RL>1
+vec3 t=texture2D(rTurf,vR.xz*.42).rgb*.6+texture2D(rTurf,vR.zx*.171).rgb*.4,p=texture2D(rGrav,vR.xz*.36).rgb*.62+texture2D(rGrav,vR.zx*.147).rgb*.38;
+#else
+vec3 t=texture2D(rTurf,vR.xz*.42).rgb,p=texture2D(rGrav,vR.xz*.36).rgb;
+#endif
+
     diffuseColor.rgb*=mix(vec3(1.),mix(p*1.72,t*2.5,gr),fd*.92);
     if(vR.y<.05){ vec2 q=vR.xz*.16;float k=abs(texture2D(rN,q+rT*.012).r-texture2D(rN,q*1.3-rT*.010).r);diffuseColor.rgb*=.72;diffuseColor.rgb+=vec3(.30,.42,.38)*pow(max(1.-k*7.,0.),4.)*smoothstep(.05,-.35,vR.y)*smoothstep(-2.6,-.3,vR.y); } }`,
 };
@@ -63,15 +80,15 @@ export function realize(mat, kind, sun) {
   if (!mat || !mat.isMeshStandardMaterial || mat.userData.real) return mat;
   const M = materials(1); shared = shared || { rT: time, rSun: { value: sun }, rN: { value: M.noise }, rB: { value: M.noiseN }, rTurf: { value: null }, rGrav: { value: null } };
   if (kind === "ground" && !shared.rTurf.value) { shared.rTurf.value = groundTex(true); shared.rGrav.value = groundTex(false); }
-  const prev = mat.onBeforeCompile, key = kind + "|" + prev.toString(); mat.userData.real = kind; mat.customProgramCacheKey = () => key;
+  const prev = mat.onBeforeCompile, key = kind + "|" + prev.toString(); mat.userData.real = kind; mat.customProgramCacheKey = () => level.v + key;
   mat.onBeforeCompile = (s, r) => {
     prev.call(mat, s, r); Object.assign(s.uniforms, shared);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nvarying vec3 vR,vB;varying float vG;${kind === "wall" ? "attribute float aG;" : ""}`)
       .replace("#include <project_vertex>", `#include <project_vertex>\nvB=position;{vec4 w=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nvR=(modelMatrix*w).xyz;vG=${kind === "wall" ? "aG" : "9."};}`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + HEAD + (kind === "ground" ? "uniform sampler2D rTurf,rGrav;" : ""))
-      .replace("#include <color_fragment>", "#include <color_fragment>\n" + (COL[kind] || ""))
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + (NRM[kind] || ""))
-      .replace("#include <aomap_fragment>", `#include <aomap_fragment>\nfloat rc=rCloud();reflectedLight.directDiffuse*=rc;reflectedLight.directSpecular*=rc;${LIT[kind] || ""}`)
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n#define RL ${level.v}\n` + HEAD + (kind === "ground" ? "uniform sampler2D rTurf,rGrav;" : ""))
+      .replace("#include <color_fragment>", "#include <color_fragment>\n" + (level.v ? COL[kind] || "" : ""))
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + (level.v > (kind === "wall" ? 1 : 0) ? NRM[kind] || "" : ""))
+      .replace("#include <aomap_fragment>", `#include <aomap_fragment>\nfloat rc=rCloud();reflectedLight.directDiffuse*=rc;reflectedLight.directSpecular*=rc;${level.v ? LIT[kind] || "" : ""}`)
       .replace("#include <opaque_fragment>", "#include <opaque_fragment>\n#ifdef USE_FOG\n" + FOG.replace("FOGK", kind === "water" ? ".85" : "1.") + "#endif\n").replace("#include <fog_fragment>", "");
   };
   mat.needsUpdate = true; return mat;

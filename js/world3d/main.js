@@ -12,7 +12,7 @@ import { OutputPass } from "../../vendor/three/OutputPass.js";
 import { ShaderPass } from "../../vendor/three/ShaderPass.js";
 import { makePerson, animate, makeHorse } from "./people.js";
 import { Builder, KINDS, materials, vegetation, tex, noise, fbm, rnd, reseed, box } from "./build.js";
-import { realize, realizeAll, AOPass, time as realT } from "./real.js";
+import { realize, realizeAll, AOPass, time as realT, level } from "./real.js";
 import { K, landMap, townMap } from "./maps.js";
 
 const { PI, hypot, min, max, abs, sin, cos, exp, floor, round } = Math;
@@ -46,6 +46,7 @@ function renderer() {
   const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: DEBUG });
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.04; r.shadowMap.type = THREE.PCFSoftShadowMap; r.domElement.className = "w3-canvas";
   if (quality < 0) quality = window.TeirePerf && TeirePerf.lite ? 0 : innerWidth < 760 || matchMedia("(pointer: coarse)").matches ? 1 : 2;
+  level.v = quality;
   const M = materials(quality), mat = new THREE.ShaderMaterial({ ...SKY, side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, n: { value: M.noise }, t: { value: 0 } } });
   const geo = new THREE.SphereGeometry(900, 32, 20), es = new THREE.Scene(), floorM = new THREE.Mesh(new THREE.CircleGeometry(800, 20).rotateX(-PI / 2).translate(0, -30, 0), new THREE.MeshBasicMaterial({ color: "#7d7358" }));
   es.add(new THREE.Mesh(geo, mat), floorM); const pm = new THREE.PMREMGenerator(r); const env = pm.fromScene(es, .01).texture; pm.dispose();
@@ -58,7 +59,7 @@ const GRADE = { uniforms: { tDiffuse: { value: null } }, vertexShader: "varying 
 async function build(def, prog) {
   const { r, sky, env } = renderer(), M = materials(quality), S = new THREE.Scene(), Q = quality;
   reseed(1234 + def.id.length * 77); S.environment = env; S.fog = new THREE.Fog("#c3c4bd", def.sea ? 90 : 80, def.sea ? 520 : 430);
-  const skyM = new THREE.Mesh(sky.geo, sky.mat); skyM.frustumCulled = false; skyM.renderOrder = -2; S.add(skyM);
+  const skyM = new THREE.Mesh(sky.geo, sky.mat); skyM.frustumCulled = false; skyM.renderOrder = 2; S.add(skyM);
   const sun = new THREE.DirectionalLight("#ffdfb4", 4.1), hemi = new THREE.HemisphereLight("#b7cdf0", "#8f7a55", .85); S.add(sun, sun.target, hemi);
   Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 200 }); sun.shadow.bias = -.0005; sun.shadow.normalBias = .06; sun.shadow.radius = 2.5; sun.shadow.mapSize.setScalar(Q > 1 ? 2048 : 1024);
 
@@ -429,7 +430,7 @@ export async function open(o) {
     if (!alive) return; raf = requestAnimationFrame(frame); let dt = min(.05, (now - last) / 1000); last = now; if (document.hidden || dt <= 0) return; if (root.classList.contains("w3-paused")) return;
     step(dt); camera(dt); world(dt); draw(); hud += dt; if (hud > .12) { hud = 0; hudTick(); }
     if (P.v > .3 && now - sent > 400) { sent = now; o.onMove(pxPos()); save.dirty = true; } else if (P.v < .1 && save.dirty) { save.dirty = false; save(); o.onMove(pxPos()); }
-    if (warm > 0) { warm -= dt; return; } fT += dt; fN++; if (fT > 3) { const fps = fN / fT; fT = fN = 0; if (fps < 33 && quality > 1 && !noAO && !DEBUG) { noAO = true; setup(); warm = 2; } else if (fps < 33 && quality > 0 && !DEBUG) { quality--; if (quality === 0) S.traverse(q => { if (q.material) [].concat(q.material).forEach(m => { m.needsUpdate = true; }); }); setup(); if (W.grass) W.grass.im.visible = quality > 0; npcs.splice(quality * 4).forEach(n => { dyn.remove(n.p.group); n.p.dispose(); }); warm = 2; } }
+    if (warm > 0) { warm -= dt; return; } fT += dt; fN++; if (fT > 3) { const fps = fN / fT; fT = fN = 0; if (fps < 33 && quality > 1 && !noAO && !DEBUG) { noAO = true; setup(); warm = 2; } else if (fps < 33 && quality > 0 && !DEBUG) { quality--; level.v = quality; S.traverse(q => { if (q.material) [].concat(q.material).forEach(m => { m.needsUpdate = true; }); }); setup(); if (W.grass) W.grass.im.visible = quality > 0; npcs.splice(quality * 4).forEach(n => { dyn.remove(n.p.group); n.p.dispose(); }); warm = 2; } }
   }
   cleanup = () => { save(); S.remove(dyn); [me, ...npcs.map(n => n.p), ...[...peers.values()].map(e => e.p)].forEach(p => p.dispose()); if (ride) ride.dispose(); dyn.traverse(q => { if (q.isSprite && q.material.map !== _dot) q.material.map.dispose(); }); if (R.comp) { R.comp.dispose(); R.comp = null; } };
   prog(1); step(.001); camera(.016); world(.016); draw(); hudTick(); $(".w3-hud").hidden = false; const ld = $(".w3-load"); ld.classList.add("out"); setTimeout(() => ld.remove(), 500);
