@@ -1593,4 +1593,7 @@ window.TEIRE_LANG = {
   "למעלה, למטה, ימינה ושמאלה (במחשב: החצים). 🐢 מאט, כדי שיהיה זמן לחשוב. אפשר לטוס גם לתוך העננים!": "up, down, right and left (on a computer: the arrow keys). 🐢 slows down so you have time to think. You can fly into the clouds too!",
   "נכון = +3🪙 ודחיפה של המנוע. טעות או פספוס = מאבדים ❤️. שלושה לבבות.": "Correct = +3🪙 and an engine boost. Wrong or missed = you lose a ❤️. Three hearts.",
   "🛫 ממריאים!": "🛫 Take off!",
+  "איכות גרפיקה": "Graphics quality",
+  "גרפיקה": "GRAPHICS",
+  "מ׳": "m",
 };

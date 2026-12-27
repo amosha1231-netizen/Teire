@@ -30,8 +30,8 @@ const TIERS = [
 ];
 
 // ---------- שמש ושמיים (Preetham) ----------
-const EL = 7 * Math.PI / 180;
-const SUN = new THREE.Vector3(.6 * Math.cos(EL), Math.sin(EL), .8 * Math.cos(EL)).normalize();
+const EL = 5.5 * Math.PI / 180;
+const SUN = new THREE.Vector3(.36 * Math.cos(EL), Math.sin(EL), .93 * Math.cos(EL)).normalize(); // שמש נמוכה מלפנים-שמאל: שביל אור על המים
 const TURB = 3, RAY = 2, MIE = .005, MIEG = .8;
 const BR = [5.804542996261093E-6, 1.3562911419845635E-5, 3.0265902468824876E-5].map(v => v * RAY);
 const BM = [1.8399918514433978E14, 2.7798023919660528E14, 4.0790479543861094E14].map(v => .434 * (.2 * TURB * 1e-17) * v * MIE);
@@ -180,18 +180,18 @@ function planeTextures(stripe) {
   const mk = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
   const cC = mk(), cO = mk(), cB = mk(), x = cC.getContext("2d"), o = cO.getContext("2d"), b = cB.getContext("2d");
   // x = מסביב לגוף (0.5 = גב המטוס), y = לאורך המטוס
-  x.fillStyle = "#c9ccd0"; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#a9b0b8"; x.fillRect(0, 0, W, H);
   const g = x.createLinearGradient(0, 0, W, 0);
-  g.addColorStop(0, "#c9ccd0"); g.addColorStop(.22, "#c9ccd0"); g.addColorStop(.26, "#1c2f4f"); g.addColorStop(.74, "#1c2f4f"); g.addColorStop(.78, "#c9ccd0"); g.addColorStop(1, "#c9ccd0");
+  g.addColorStop(0, "#a9b0b8"); g.addColorStop(.22, "#a9b0b8"); g.addColorStop(.27, "#5f6873"); g.addColorStop(.73, "#5f6873"); g.addColorStop(.78, "#a9b0b8"); g.addColorStop(1, "#a9b0b8");
   x.fillStyle = g; x.fillRect(0, 0, W, H);
-  x.fillStyle = stripe; x.fillRect(W * .235, 0, W * .03, H); x.fillRect(W * .735, 0, W * .03, H);
+  x.fillStyle = stripe; x.fillRect(W * .245, H * .55, W * .012, H * .4); x.fillRect(W * .743, H * .55, W * .012, H * .4);
   o.fillStyle = "rgb(0,110,0)"; o.fillRect(0, 0, W, H);     // G = חספוס (צבע 0.43), B = מתכתיות (צבע = 0)
   b.fillStyle = "#808080"; b.fillRect(0, 0, W, H);
   // לכלוך וגוונים
   for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(${r() > .5 ? "255,255,255" : "0,0,0"},${r() * .05})`; const s = 4 + r() * 40; x.fillRect(r() * W, r() * H, s, s * (.3 + r())); }
   // צבע שהתקלף ומראה מתכת (בעיקר בשוליים ובקצוות)
-  for (let i = 0; i < 260; i++) {
-    const px = r() * W, py = Math.pow(r(), .6) * H, s = 2 + r() * r() * 22;
+  for (let i = 0; i < 140; i++) {
+    const px = r() * W, py = Math.pow(r(), .6) * H, s = 1.5 + r() * r() * 9;
     x.fillStyle = `rgb(${170 + r() * 30},${172 + r() * 30},${178 + r() * 30})`; o.fillStyle = "rgb(0,70,255)";
     x.beginPath(); o.beginPath();
     for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283, rr = s * (.5 + r() * .7); (k ? x.lineTo : x.moveTo).call(x, px + Math.cos(a) * rr, py + Math.sin(a) * rr * .6); (k ? o.lineTo : o.moveTo).call(o, px + Math.cos(a) * rr, py + Math.sin(a) * rr * .6); }
@@ -209,42 +209,73 @@ function planeTextures(stripe) {
   return { map: T(cC, true), orm: T(cO), bump: T(cB) };
 }
 
-function buildPlane(paint) {
-  const tx = planeTextures(paint || "#ffd400");
-  const body = new THREE.MeshStandardMaterial({ map: tx.map, roughnessMap: tx.orm, metalnessMap: tx.orm, bumpMap: tx.bump, bumpScale: 1.2, roughness: 1, metalness: 1, envMapIntensity: 1.2 });
-  const wingM = new THREE.MeshStandardMaterial({ color: "#1f3352", roughnessMap: tx.orm, metalnessMap: tx.orm, bumpMap: tx.bump, bumpScale: 1, roughness: 1, metalness: 1, envMapIntensity: 1.2 });
-  const dark = new THREE.MeshStandardMaterial({ color: "#2a2c30", metalness: .9, roughness: .45 });
+function buildPlane(paint, tx) {
+  // מטוס קרב דו-מנועי עם שני זנבות אנכיים מוטים, צבע אפור מתכתי שחוק (בלי סמלים של אף צבא או חברה)
+  const body = new THREE.MeshStandardMaterial({ map: tx.map, roughnessMap: tx.orm, metalnessMap: tx.orm, bumpMap: tx.bump, bumpScale: 1.2, roughness: 1, metalness: 1, envMapIntensity: 1.3 });
+  const wingM = new THREE.MeshStandardMaterial({ color: "#6a727c", roughnessMap: tx.orm, metalnessMap: tx.orm, bumpMap: tx.bump, bumpScale: 1, roughness: 1, metalness: 1, envMapIntensity: 1.3 });
+  const dark = new THREE.MeshStandardMaterial({ color: "#26282c", metalness: .9, roughness: .4 });
   const G = new THREE.Group();
-  // גוף: פרופיל מסתובב, אף מחודד קדימה (+z)
-  const prof = [[0, 10.4], [.18, 10], [.42, 9.2], [.62, 8.2], [.76, 6.9], [.82, 5.2], [.8, 3.2], [.72, 1.6], [.6, .5], [.52, 0]].map(([rr, y]) => new THREE.Vector2(rr, y)).reverse();
-  const fus = new THREE.LatheGeometry(prof, 40); fus.rotateX(Math.PI / 2); fus.translate(0, 0, -5.2);
+  const prof = [[0, 11.4], [.16, 11], [.38, 10.2], [.56, 9.2], [.7, 7.9], [.8, 6.3], [.84, 4.6], [.8, 3], [.72, 1.6], [.6, .6], [.5, 0]].map(([rr, y]) => new THREE.Vector2(rr, y)).reverse();
+  const fus = new THREE.LatheGeometry(prof, 40); fus.rotateX(Math.PI / 2); fus.translate(0, 0, -5.4); fus.scale(1.15, .9, 1);
   G.add(new THREE.Mesh(fus, body));
-  // תא טייס: זכוכית כהה מבריקה
-  const can = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: "#0b1622", metalness: .2, roughness: .04, clearcoat: 1, envMapIntensity: 2 }));
-  can.scale.set(.5, .55, 1.9); can.position.set(0, .42, 2.1); G.add(can);
-  // כנפיים, זנב אופקי וזנב אנכי
-  const slab = (pts, depth) => { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))); const ge = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: .04, bevelSize: .05, bevelSegments: 1 }); const uv = ge.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .12, uv.getY(i) * .12); return ge; };
-  for (const sx of [1, -1]) {
-    const w = slab([[0, 1.9], [sx * 4.9, -.9], [sx * 4.9, -1.8], [0, -2.4]], .12); w.rotateX(Math.PI / 2); w.translate(0, -.05, -.6); G.add(new THREE.Mesh(w, wingM));
-    const t = slab([[0, -3.3], [sx * 2.1, -4.7], [sx * 2.1, -5.2], [0, -5.3]], .08); t.rotateX(Math.PI / 2); t.translate(0, .15, 0); G.add(new THREE.Mesh(t, wingM));
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(sx > 0 ? "#ff2020" : "#20ff50").multiplyScalar(6), toneMapped: false }));
-    tip.position.set(sx * 4.95, -.08, -1.35); G.add(tip);
-    // פתחי אוויר בצדדים
-    const intake = new THREE.Mesh(new THREE.BoxGeometry(.32, .5, 2.2), dark); intake.position.set(sx * .72, -.08, -.6); G.add(intake);
-  }
-  const fin = slab([[0, 0], [-1.7, 0], [-3.1, 2.3], [-2.4, 2.3]], .09); fin.rotateY(-Math.PI / 2); fin.translate(-.045, .45, -3.5); G.add(new THREE.Mesh(fin, wingM));
-  // מנוע: צינור הפליטה ולהבה כחולה-כתומה (זוהרת)
-  const noz = new THREE.Mesh(new THREE.CylinderGeometry(.5, .44, .7, 24, 1, true), dark); noz.rotation.x = Math.PI / 2; noz.position.z = -5.5; G.add(noz);
-  const flameM = new THREE.MeshBasicMaterial({ color: new THREE.Color("#ff9a3c").multiplyScalar(3), transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const flameM2 = new THREE.MeshBasicMaterial({ color: new THREE.Color("#7ab8ff").multiplyScalar(5), transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const can = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: "#2a1c0c", metalness: .6, roughness: .04, clearcoat: 1, envMapIntensity: 2.2 }));
+  can.scale.set(.48, .56, 1.9); can.position.set(0, .4, 2.6); G.add(can);
+  const slab = (pts, depth) => { const sh = new THREE.Shape(pts.map(q => new THREE.Vector2(q[0], q[1]))); const ge = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: .04, bevelSize: .05, bevelSegments: 1 }); const uv = ge.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .12, uv.getY(i) * .12); return ge; };
+  const flameM = new THREE.MeshBasicMaterial({ color: new THREE.Color("#ff8a2a").multiplyScalar(4), transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const flameM2 = new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffd9a0").multiplyScalar(4.5), transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const flame = new THREE.Group();
-  const f1 = new THREE.Mesh(new THREE.ConeGeometry(.42, 3, 16, 1, true), flameM); f1.rotation.x = -Math.PI / 2; f1.position.z = -1.5; flame.add(f1);
-  const f2 = new THREE.Mesh(new THREE.ConeGeometry(.28, 1.4, 16, 1, true), flameM2); f2.rotation.x = -Math.PI / 2; f2.position.z = -.7; flame.add(f2);
-  flame.position.z = -5.8; G.add(flame);
+  for (const sx of [1, -1]) {
+    // כנף משולשת רחבה + הרחבה קדמית (LERX)
+    const w = slab([[sx * .5, 3.2], [sx * 1.2, .6], [sx * 5.1, -2.2], [sx * 5.1, -2.9], [sx * .6, -3.6]], .12); w.rotateX(Math.PI / 2); w.translate(0, -.05, -.6); G.add(new THREE.Mesh(w, wingM));
+    const t = slab([[sx * .6, -4.4], [sx * 2.5, -5.9], [sx * 2.5, -6.4], [sx * .6, -6.3]], .08); t.rotateX(Math.PI / 2); t.translate(0, -.05, 0); G.add(new THREE.Mesh(t, wingM));
+    const fin = slab([[0, 0], [-1.6, 0], [-2.6, 1.9], [-2.05, 1.9]], .08); fin.rotateY(-Math.PI / 2); fin.translate(0, .25, -3.9);
+    const fm = new THREE.Mesh(fin, wingM); fm.position.x = sx * .7; fm.rotation.z = -sx * .2; G.add(fm);
+    const intake = new THREE.Mesh(new THREE.BoxGeometry(.42, .62, 2.6), dark); intake.position.set(sx * .86, -.12, .4); G.add(intake);
+    const noz = new THREE.Mesh(new THREE.CylinderGeometry(.42, .36, .9, 20, 1, true), dark); noz.rotation.x = Math.PI / 2; noz.position.set(sx * .5, -.05, -6.05); G.add(noz);
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(.36, 20), flameM2); glow.position.set(sx * .5, -.05, -6.05); glow.rotation.y = Math.PI; G.add(glow);
+    const f1 = new THREE.Mesh(new THREE.ConeGeometry(.34, 2.6, 16, 1, true), flameM); f1.rotation.x = -Math.PI / 2; f1.position.set(sx * .5, -.05, -1.3); flame.add(f1);
+    const f2 = new THREE.Mesh(new THREE.ConeGeometry(.26, 1.5, 16, 1, true), flameM2); f2.rotation.x = -Math.PI / 2; f2.position.set(sx * .5, -.05, -.75); flame.add(f2);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(sx > 0 ? "#ff2020" : "#20ff50").multiplyScalar(6), toneMapped: false }));
+    tip.position.set(sx * 5.15, -.08, -3.4); G.add(tip);
+  }
+  flame.position.z = -6.4; G.add(flame);
   const strobe = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffffff").multiplyScalar(8), toneMapped: false }));
-  strobe.position.set(0, 2.75, -5.6); G.add(strobe);
+  strobe.position.set(0, -.6, -2); G.add(strobe);
   G.scale.setScalar(.85);
-  return { G, flame, strobe, tips: [new THREE.Vector3(4.95, -.08, -1.6), new THREE.Vector3(-4.95, -.08, -1.6)] };
+  return { G, flame, strobe, tips: [new THREE.Vector3(5.15, -.08, -3.5), new THREE.Vector3(-5.15, -.08, -3.5)] };
+}
+
+// גשר תלוי כללי מעל המפרץ (שני מגדלים, כבלים ומיתרים), אפשר לטוס מתחתיו
+const DECK_Y = 64;
+function buildBridge() {
+  const G = new THREE.Group();
+  const steel = new THREE.MeshStandardMaterial({ color: "#8d949b", metalness: .7, roughness: .45 });
+  const deckM = new THREE.MeshStandardMaterial({ color: "#3b3e43", metalness: .3, roughness: .7 });
+  const lampM = new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffc46b").multiplyScalar(5), toneMapped: false });
+  const parts = { G, steel, deckM };
+  parts.set = (half) => {
+    while (G.children.length) { const c = G.children.pop(); c.geometry.dispose(); }
+    const L = half * 2 + 60;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(L, 2.2, 18), deckM); deck.position.y = DECK_Y; G.add(deck);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(L, 3.4, .5), steel); for (const z of [-8.8, 8.8]) { const rr = rail.clone(); rr.position.set(0, DECK_Y + 1.8, z); G.add(rr); }
+    const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(.45, 6, 4), lampM, 2 * Math.ceil(L / 24));
+    let k = 0; for (let x = -L / 2; x < L / 2; x += 24) for (const z of [-8.8, 8.8]) { lamps.setMatrixAt(k++, new THREE.Matrix4().makeTranslation(x, DECK_Y + 4, z)); } lamps.count = k; G.add(lamps);
+    for (const sx of [-1, 1]) {
+      const X = sx * half;
+      for (const z of [-7.5, 7.5]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(3.2, 200, 3.2), steel); leg.position.set(X, 70, z); G.add(leg); }
+      for (const y of [DECK_Y - 6, 120, 166]) { const beam = new THREE.Mesh(new THREE.BoxGeometry(3, 4, 15), steel); beam.position.set(X, y, 0); G.add(beam); }
+    }
+    // כבל ראשי (שרשרת) ומיתרים אנכיים
+    const top = 168, low = DECK_Y + 6, cab = x => low + (top - low) * Math.pow(Math.abs(x) / half, 2);
+    for (const z of [-7.5, 7.5]) {
+      const pts = []; for (let i = 0; i <= 40; i++) { const x = -half + 2 * half * i / 40; pts.push(new THREE.Vector3(x, cab(x), z)); }
+      G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, .55, 6), steel));
+      const n = Math.floor(2 * half / 12), hang = new THREE.InstancedMesh(new THREE.BoxGeometry(.18, 1, .18), steel, n); let j = 0;
+      for (let i = 1; i < n; i++) { const x = -half + i * 12, h = cab(x) - DECK_Y; hang.setMatrixAt(j++, new THREE.Matrix4().compose(new THREE.Vector3(x, DECK_Y + h / 2, z), new THREE.Quaternion(), new THREE.Vector3(1, h, 1))); }
+      hang.count = j; G.add(hang);
+    }
+  };
+  return parts;
 }
 
 export async function start(root, api) {
@@ -265,7 +296,8 @@ export async function start(root, api) {
         <div class="rm-q" id="rmq" hidden><div class="rm-qh"><span id="rmscore"></span><span id="rmdist"></span></div><h3 id="rmqt"></h3><div class="rm-ans" id="rmans"></div></div>
         <div class="rm-toast" id="rmtoast" hidden></div>
         <div class="fl-warn" id="flwarn" hidden>⚠️ הר! מושכים למעלה</div>
-        <div class="c3-spd fl-spd"><b id="c3spd">0</b><small>קמ״ש</small><b id="flalt" class="fl-alt">0</b><small>מ׳ גובה</small></div>
+        <div class="fl-gauge"><button class="fl-gfx" id="flgfx" aria-label="איכות גרפיקה"><small>גרפיקה</small><span id="flbars"><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
+          <div class="fl-nums"><b id="c3spd">0</b><small>קמ״ש</small><b id="flalt">0</b><small>מ׳</small></div></div>
         <div class="fl-stick" id="flstick" hidden><i id="flknob"></i></div>
         <div class="fl-hint" id="flhint">גוררים את האצבע: למעלה, למטה, ימינה ושמאלה</div>
         <div class="rm-ctl"><span></span><button class="c3-ped brake" id="c3brake" aria-label="להאט">🐢</button></div>
@@ -399,8 +431,22 @@ export async function start(root, api) {
   prog(.2);
 
   // ---------- המטוס ----------
-  const P = buildPlane(api.paint);
+  const ptx = planeTextures(api.paint || "#ffd400");
+  const P = buildPlane(api.paint, ptx);
   const plane = new THREE.Group(); plane.add(P.G); S.add(plane);
+  // שני מטוסי ליווי במבנה, משני הצדדים ומאחור
+  const wing = [{ dx: 8, dz: 34, dy: 5, ph: 0 }, { dx: -9, dz: 50, dy: 2, ph: 2.1 }].map(o => { const w = buildPlane(api.paint, ptx); const g = new THREE.Group(); g.add(w.G); S.add(g); return { ...o, g, w, pos: new THREE.Vector3() }; });
+  // גשר תלוי שחוזר בין השערים
+  const bridge = buildBridge(); S.add(bridge.G); let bridgeZ = FIRST_GATE + GATE_GAP / 2, bridgeHalf = 0;
+  function placeBridge(z) { bridgeZ = z; bridgeHalf = chanW(z) + 25; bridge.set(bridgeHalf); bridge.G.position.set(pathX(z), 0, z); bridge.G.rotation.y = Math.atan(dPathX(z)); }
+  placeBridge(bridgeZ);
+  const cabY = ox => DECK_Y + 6 + (168 - DECK_Y - 6) * Math.pow(Math.min(1, Math.abs(ox) / bridgeHalf), 2);
+  // רסס מים כשטסים נמוך
+  const SPR = 90, sprPos = new Float32Array(SPR * 3), sprLife = new Float32Array(SPR), sprVel = new Float32Array(SPR * 3);
+  const sprGeo = new THREE.BufferGeometry(); sprGeo.setAttribute("position", new THREE.BufferAttribute(sprPos, 3));
+  const sprTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(255,255,255,.7)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const spray = new THREE.Points(sprGeo, new THREE.PointsMaterial({ size: 3.2, map: sprTex, transparent: true, depthWrite: false, color: new THREE.Color(1.3, 1.2, 1.1), opacity: .5, fog: true }));
+  spray.frustumCulled = false; S.add(spray); for (let k = 0; k < SPR; k++) sprPos[k * 3 + 1] = -99; let sprK = 0;
   // שובלים לבנים מקצות הכנפיים
   const TR = 36, trails = P.tips.map(() => {
     const pos = new Float32Array(TR * 2 * 3), colA = new Float32Array(TR * 2 * 3), ge = new THREE.BufferGeometry();
@@ -575,7 +621,7 @@ void main() {
   gl_FragColor = vec4(c, 1.);
 }` });
     const finMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
-      uniforms: { ...camU, tHDR: { value: rtHDR.texture }, tDepth: { value: rtScene.depthTexture }, uPrevVP: { value: prevVP }, uMB: { value: 0 }, uExpo: { value: .62 }, uTime, uBoost: { value: 0 } },
+      uniforms: { ...camU, tHDR: { value: rtHDR.texture }, tDepth: { value: rtScene.depthTexture }, uPrevVP: { value: prevVP }, uMB: { value: 0 }, uExpo: { value: .7 }, uTime, uBoost: { value: 0 } },
       vertexShader: QUAD_VS,
       fragmentShader: `#include <packing>
 uniform sampler2D tHDR, tDepth; uniform mat4 uProjInv, uCamW, uPrevVP; uniform vec3 uCam; uniform float uNear, uFar, uMB, uExpo, uTime, uBoost; varying vec2 vUv;
@@ -602,15 +648,15 @@ void main() {
   c = pow(c, vec3(1. / 2.2));
   // grade: cool shadows, warm highlights, contrast, saturation
   float l = dot(c, vec3(.2126, .7152, .0722));
-  c *= mix(vec3(.9, 1.0, 1.1), vec3(1.07, 1.0, .9), smoothstep(.15, .75, l));
-  c = mix(vec3(l), c, 1.12);
+  c *= mix(vec3(.9, 1.0, 1.1), vec3(1.1, 1.0, .84), smoothstep(.15, .75, l));
+  c = mix(vec3(l), c, 1.2);
   c = (c - .5) * 1.06 + .5;
   vec2 d = uv - .5; c *= 1. - dot(d, d) * (.55 + uBoost * .4);
   c += (fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 61., vec2(12.9898, 78.233))) * 43758.5453) - .5) * .025;
   gl_FragColor = vec4(clamp(c, 0., 1.), 1.);
 }` });
     let bloom = null;
-    if (T.bloom) bloom = new UnrealBloomPass(new THREE.Vector2(w, h), .4, .5, 2.2);
+    if (T.bloom) bloom = new UnrealBloomPass(new THREE.Vector2(w, h), .55, .6, 1.8);
     pipe = { rtScene, rtCloud, rtHDR, rtCD, cloudMat, compMat, finMat, bloom, rts: [rtScene, rtCloud, rtHDR, rtCD], mats: [cloudMat, compMat, finMat, cdMat], qCD: new FullScreenQuad(cdMat),
       qCloud: new FullScreenQuad(cloudMat), qComp: new FullScreenQuad(compMat), qFin: new FullScreenQuad(finMat) };
   }
@@ -625,7 +671,7 @@ void main() {
   prog(.9);
 
   // ---------- מצב המשחק ----------
-  const pl = { s: 0, ox: 0, y: 70, vx: 0, vy: 0, v: 0, roll: 0, pitch: 0 };
+  const pl = { s: 0, ox: 0, y: 36, vx: 0, vy: 0, v: 0, roll: 0, pitch: 0 };
   let lives = 3, score = 0, streak = 0, gateS = FIRST_GATE, gateY = 70, q = null, over = false, boost = 0, shake = 0, slow = 0, keysSlow = 0;
   let resolved = true, flash = 0, flashC = -1, warn = 0;
   const BASE_V = 62;
@@ -635,7 +681,7 @@ void main() {
     $("rmqt").textContent = q.question;
     $("rmans").innerHTML = q.answers.map((a, i) => `<span class="rm-a" style="--c:${COLORS[i]}"><b>${LETTERS[i]}</b>${api.esc(a)}</span>`).join("");
     $("rmq").hidden = false;
-    gateY = 45 + Math.round(Math.random() * 110);
+    gateY = 26 + Math.round(Math.random() * 100);
     rings.forEach((a, i) => { paintPanel(a, i, q.answers[i]); a.g.visible = true; a.panel.visible = true; a.disc.material.opacity = .1; });
     const x0 = pathX(gateS);
     gate.position.set(x0, gateY, gateS); gate.rotation.y = Math.atan(dPathX(gateS)); gate.visible = true; resolved = false;
@@ -675,8 +721,8 @@ void main() {
     $("rmexit").onclick = () => api.exit();
   }
   function reset() {
-    lives = 3; score = 0; streak = 0; over = false; Object.assign(pl, { s: 0, ox: 0, y: 70, vx: 0, vy: 0, v: BASE_V });
-    gateS = FIRST_GATE; trails.forEach(t => { t.hist.length = 0; });
+    lives = 3; score = 0; streak = 0; over = false; Object.assign(pl, { s: 0, ox: 0, y: 36, vx: 0, vy: 0, v: BASE_V });
+    gateS = FIRST_GATE; trails.forEach(t => { t.hist.length = 0; }); placeBridge(FIRST_GATE + GATE_GAP / 2);
     updateHud(); newQuestion(); paused = false; last = performance.now();
   }
 
@@ -697,10 +743,18 @@ void main() {
   on(bb, "pointerdown", e => { slow = 1; bb.classList.add("on"); try { bb.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } e.preventDefault(); });
   const bUp = () => { slow = 0; bb.classList.remove("on"); }; on(bb, "pointerup", bUp); on(bb, "pointercancel", bUp);
   on($("c3x"), "click", () => api.exit());
+  let manualQ = false;
+  const paintBars = () => { const n = [2, 4, 6][quality]; $("flbars").querySelectorAll("i").forEach((e, k) => e.classList.toggle("on", k < n)); };
+  on($("flgfx"), "click", async () => {
+    manualQ = true; quality = (quality + 1) % 3; paintBars();
+    if (TIERS[quality].clouds) await ensureClouds();
+    if (!alive) return; buildTerrain(); resize();
+  });
+  paintBars();
 
   // ---------- לולאה ----------
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), fwd = new THREE.Vector3(), tmp = new THREE.Vector3(), upv = new THREE.Vector3();
-  let last = performance.now(), fpsT = 0, fpsN = 0, hudT = 0, firstFrame = true;
+  let last = performance.now(), fpsT = 0, fpsN = 0, hudT = 0, firstFrame = true, firstW = true;
   function step(dt, now) {
     uTime.value = now / 1000;
     if (!paused && !over) {
@@ -715,6 +769,10 @@ void main() {
       // לא נותנים להתנגש בהר: מושכים למעלה ומזהירים
       const gh = Math.max(0, terrH(pathX(pl.s) + pl.ox, pl.s + 30, 6));
       if (pl.y < gh + 14) { pl.y += (gh + 14 - pl.y) * Math.min(1, dt * 4); pl.vy = Math.max(pl.vy, 8); warn = 1.2; }
+      // גשר: לא נכנסים בגשר או בכבלים, דוחפים מתחתיו או מעליו
+      if (Math.abs(pl.s - bridgeZ) < 12) { const lo = DECK_Y - 7, hi = cabY(pl.ox) + 4;
+        if (pl.y > lo && pl.y < hi) { pl.y = (pl.y - lo < hi - pl.y) ? lo - 2 : hi + 2; pl.vy = 0; shake = .4; warn = 1.2; } }
+      if (pl.s > bridgeZ + 200) { let z = gateS + 520; if (z < pl.s + 700) z += GATE_GAP; placeBridge(z); }
       if (q && !resolved && pl.s >= gateS) passGate();
       if (boost > 0) boost -= dt;
     }
@@ -729,10 +787,10 @@ void main() {
     P.strobe.visible = (now % 1300) < 80;
     // מצלמה מאחור, מעט מעל
     fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
-    camPos.copy(plane.position).addScaledVector(fwd, -11).add(tmp.set(0, 3.6, 0));
+    camPos.copy(plane.position).addScaledVector(fwd, -16).add(tmp.set(fwd.z * 2.6, 2.8, -fwd.x * 2.6)); // קצת משמאל ומאחור, כמו בצילום קולנועי
     const a = firstFrame ? 1 : 1 - Math.exp(-dt * 10); cam.position.lerp(camPos, a); firstFrame = false;
     if (shake > 0) { shake -= dt; cam.position.x += (Math.random() - .5) * shake * 1.5; cam.position.y += (Math.random() - .5) * shake * 1.5; }
-    camLook.copy(plane.position).addScaledVector(fwd, 30).add(tmp.set(0, 3.4, 0));
+    camLook.copy(plane.position).addScaledVector(fwd, 30).add(tmp.set(fwd.z * .6, 3.2, -fwd.x * .6));
     cam.lookAt(camLook); cam.rotateZ(pl.roll * .35);
     const fov = (lastW < lastH ? 70 : 60) + (boost > 0 ? 9 : 0) + (pl.v - BASE_V) * .12;
     if (Math.abs(cam.fov - fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 3); cam.updateProjectionMatrix(); }
@@ -760,6 +818,24 @@ void main() {
       });
     } else trails.forEach(T => { T.m.visible = false; });
     $("flwarn").hidden = !(warn > 0);
+    // מטוסי הליווי: עוקבים במבנה, מתנדנדים מעט, נשארים בתוך המפרץ
+    const t = now / 1000, W2 = chanW(pl.s) - 10;
+    wing.forEach(o => {
+      const ox = Math.max(-W2, Math.min(W2, pl.ox + o.dx + Math.sin(t * .7 + o.ph) * 2)), y = Math.max(10, pl.y + o.dy + Math.sin(t * .9 + o.ph) * 1.2), z = pl.s + o.dz;
+      o.pos.set(pathX(z) + ox, y, z);
+      if (o.g.position.lengthSq() === 0 || firstW) o.g.position.copy(o.pos); else o.g.position.lerp(o.pos, Math.min(1, dt * 3));
+      o.g.rotation.set(pl.pitch, Math.atan(dPathX(z)) - pl.vx / Math.max(pl.v, 20) * .9, pl.roll + Math.sin(t * .8 + o.ph) * .06, "YXZ");
+      o.w.flame.scale.copy(P.flame.scale); o.w.strobe.visible = ((now + o.ph * 400) % 1300) < 80;
+    }); firstW = false;
+    // רסס: כשטסים נמוך מעל המים
+    if (quality > 0) {
+      spray.visible = true;
+      if (!paused && pl.y < 30) for (let n = 0; n < 3; n++) { const k = sprK++ % SPR; sprLife[k] = 1;
+        sprPos.set([plane.position.x + (Math.random() - .5) * 4, .5, plane.position.z - 6 - Math.random() * 3], k * 3);
+        sprVel.set([(Math.random() - .5) * 6, 3 + Math.random() * 5 * (1 - pl.y / 30), -pl.v * .15], k * 3); }
+      for (let k = 0; k < SPR; k++) if (sprLife[k] > 0) { sprLife[k] -= dt * .9; for (let c = 0; c < 3; c++) sprPos[k * 3 + c] += sprVel[k * 3 + c] * dt; if (sprLife[k] <= 0) sprPos[k * 3 + 1] = -99; }
+      sprGeo.attributes.position.needsUpdate = true;
+    } else spray.visible = false;
   }
   const dbg = {};
   function render(dt) {
@@ -792,10 +868,10 @@ void main() {
     }
     fpsT += dt; fpsN++;
     if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0;
-      if (fps < 30 && quality > 0 && !paused && !window.__fl) { quality--; buildTerrain(); resize(); r.domElement.dataset.q = quality; } }
+      if (fps < 30 && quality > 0 && !paused && !manualQ && !window.__fl) { quality--; buildTerrain(); resize(); paintBars(); } }
   }
   if (/c3debug/.test(location.search)) window.__fl = { pl, get q() { return q; }, get gateS() { return gateS; }, set gateS(v) { gateS = v; }, get gateY() { return gateY; }, get lives() { return lives; }, get score() { return score; }, joy, ringX,
-    get quality() { return quality; }, dbg, get pipe() { return pipe; }, r, newQuestion, terrH, setBoost(b) { boost = b; }, snap() { firstFrame = true; },
+    get quality() { return quality; }, dbg, get pipe() { return pipe; }, r, newQuestion, terrH, setBoost(b) { boost = b; }, snap() { firstFrame = true; firstW = true; },
     shot(dt = 1 / 60, n = 2) { for (let i = 0; i < n; i++) { const t = performance.now(); step(dt, t); render(dt); } } };
 
   prog(1);
