@@ -541,7 +541,7 @@ export async function start(root, api) {
     sun.target.position.set(car.x, 0, car.z); sun.position.copy(sun.target.position).addScaledVector(sunDir, 140);
     const T = hallSpots[target]; beam.position.set(T.x, 45, T.z); ring.position.set(T.x, .25, T.z); ring.rotation.z += dt;
     sky.position.copy(cam.position); uTime.value = now / 1000;
-    if (pipe) pipe.render(dt, { mb: .6 }); else { r.setRenderTarget(null); r.render(S, cam); }
+    if (pipe) pipe.render(dt, { mb: .6 }); else { AT.install(); r.setRenderTarget(null); r.render(S, cam); }
     // HUD
     hudT += dt;
     if (hudT > .12) { hudT = 0;

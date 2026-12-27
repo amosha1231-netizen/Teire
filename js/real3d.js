@@ -337,6 +337,7 @@ void main() {
     cut() { cam.updateMatrixWorld(); prevVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); },   // קפיצת מצלמה: בלי מריחה
     // mb = עוצמת טשטוש, boost = 0..1, camFog = כמה המצלמה בתוך ענן
     render(dt, { mb = .55, boost = 0, camFog = 0, noCloud = false } = {}) {
+      atmos.install();   // גם אם מסך אחר שנסגר באיחור החזיר בינתיים את האובך הרגיל
       cam.updateMatrixWorld(); curVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
       r.setRenderTarget(rtScene); r.render(S, cam);
       r.setRenderTarget(rtCD); qCD.render(r);

@@ -703,7 +703,7 @@ export async function start(root, api) {
   }
   const dbg = {};
   function render(dt) {
-    if (!pipe) { r.setRenderTarget(null); r.render(S, cam); return; }
+    if (!pipe) { AT.install(); r.setRenderTarget(null); r.render(S, cam); return; }
     pipe.render(dt, { mb: dbg.noMB ? 0 : .55 + (boost > 0 ? .5 : 0), boost: boost > 0 ? 1 : 0, camFog: Math.min(.85, cloudDen(cam.position, uTime.value) * 1.6), noCloud: dbg.noCloud });
   }
   let simT = 5000;

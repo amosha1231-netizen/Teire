@@ -441,7 +441,7 @@ export async function start(root, api) {
     arches.forEach((A, i) => { A.floor.material.opacity = .35 + .2 * Math.sin(now / 200 + i); });
     sun.target.position.copy(hero.position); sun.position.copy(hero.position).addScaledVector(sunDir, 150);
     sky.position.copy(cam.position); uTime.value = now / 1000;
-    if (pipe) pipe.render(dt, { mb: .7, boost: flash > 0 && car.v > BASE_V ? .4 : 0 }); else { r.setRenderTarget(null); r.render(S, cam); }
+    if (pipe) pipe.render(dt, { mb: .7, boost: flash > 0 && car.v > BASE_V ? .4 : 0 }); else { AT.install(); r.setRenderTarget(null); r.render(S, cam); }
     hudT += dt;
     if (hudT > .12) { hudT = 0;
       $("c3spd").textContent = Math.round(car.v * 3.6);
