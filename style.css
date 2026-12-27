@@ -1394,3 +1394,18 @@ body.c3-on .bottom-nav, body.c3-on .tabs { display: none; }
 .rm-big { font-size: 3.2rem; font-weight: 900; color: #fff !important; margin: 4px 0 !important; }
 .rm-exit { width: 100%; margin-top: 8px; text-align: center; }
 .rm-link { display: block; margin-top: 8px; }
+
+/* ---------- כנפי נשרים (js/fly3d.js) ---------- */
+.fl .c3-wrap, .fl { background: #10141c; }
+.fl-spd { display: grid; justify-items: center; gap: 0; }
+.fl-spd .fl-alt { font-size: 1.5rem; margin-top: 6px; color: #bfe3ff; }
+.fl-warn { position: absolute; left: 0; right: 0; top: 36%; margin: 0 auto; width: max-content; padding: 8px 14px; border-radius: 12px; background: rgba(180,40,20,.82); font-weight: 900; pointer-events: none; animation: flblink .5s infinite alternate; }
+@keyframes flblink { to { opacity: .55; } }
+.fl-warn[hidden], .fl-stick[hidden], .fl-hint[hidden] { display: none; }
+.fl-stick { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); background: rgba(0,0,0,.18); pointer-events: none !important; display: grid; place-items: center; }
+.fl-stick i { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.fl-hint { position: absolute; left: 12px; right: 100px; bottom: calc(30px + env(safe-area-inset-bottom)); text-align: center; font-weight: 700; text-shadow: 0 0 3px #000, 0 2px 6px #000; pointer-events: none !important; }
+.fl .rm-ctl { justify-content: flex-end; }
+.fl .c3-ped.brake { width: 76px; background: rgba(40,90,170,.55); font-size: 1.8rem; }
+.fl-verse { font-size: 1.15rem; color: #ffe9a8 !important; text-align: center; }
+.fl-verse small { opacity: .75; font-size: .8rem; }
