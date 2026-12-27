@@ -95,11 +95,11 @@ export function materials(quality) {
   const cache = {};
   const gt = noiseTex();
   lib = {
-    facade: FACADES.map(f => std(facade(f))),
+    facade: FACADES.map(f => Object.assign(std(facade(f)), { userData: { win: 1 } })),
     stone: std(stoneTex([222, 203, 167], 64)), herod: std(stoneTex([214, 196, 160], 512 / 6, 512, .15)), glaze: std(stoneTex([34, 92, 160], 32, 256, .34)), basalt: std(stoneTex([92, 88, 86], 64)),
     mudbrick: std(stoneTex([196, 156, 108], 32)), brick: std(stoneTex([150, 66, 46], 21)), plaster: std(pbr(256, 256, (x, m, w, h) => { x.fillStyle = G(m, "rgb(232,225,209)", 160, 235); x.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { const X = rnd() * w, Y = rnd() * h, r = 14 + rnd() * 40, a = rnd() * .07; for (const [q, t] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { const g = x.createRadialGradient(X + q, Y + t, 0, X + q, Y + t, r); g.addColorStop(0, m === "c" ? `rgba(128,104,72,${a})` : m === "h" ? `rgba(0,0,0,${a * 2})` : "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(X + q - r, Y + t - r, 2 * r, 2 * r); } } }, 2)), rose: std(stoneTex([206, 142, 108], 256, 256, .08)),
     wood: std(planks([132, 88, 52])), darkwood: std(planks([82, 54, 36])), pier: std(planks([150, 116, 80])), roof: std(tiles([178, 84, 52])), slate: std(tiles([86, 92, 104])),
-    tower: [glassTower(208), glassTower(28), glassTower(190)].map(t => std(t)),
+    tower: [glassTower(208), glassTower(28), glassTower(190)].map(t => Object.assign(std(t), { userData: { win: 4 } })),
     door: flat("#4a2d18", .6), iron: flat("#26282b", .4, .7), gold: flat("#dcae45", .24, 1), silver: flat("#aeb6bd", .3, .95), white: flat("#efece4", .6), dark: flat("#121417", .5, .3), cloth: flat("#efe5cf", .95, 0, { side: THREE.DoubleSide }), rock: flat("#a48c6c", .95), crate: flat("#8a6238", .9), rope: flat("#c8b48a", 1),
     pane: flat("#33404e", .1, .5, { emissive: "#ffb050", emissiveIntensity: .14 }),
     lamp: flat("#fff3d6", .5, 0, { emissive: "#ffc570", emissiveIntensity: 2.2 }), fire: new THREE.MeshBasicMaterial({ color: new THREE.Color("#ff8a22").multiplyScalar(2.6), toneMapped: false }),
@@ -151,7 +151,7 @@ function archWall(w, h, d, aw, ah) {
 }
 
 export class Builder {
-  constructor(quality) { this.M = materials(quality); this.q = quality; this.b = new Map(); this.solids = []; this.o = { x: 0, y: 0, z: 0, r: 0 }; this.fx = []; }
+  constructor(quality) { this.M = materials(quality); this.q = quality; this.b = new Map(); this.solids = []; this.lights = []; this.o = { x: 0, y: 0, z: 0, r: 0 }; this.fx = []; }
   // כל המבנים שנבנים בתוך f יוצבו סביב הנקודה הזאת
   at(x, y, z, r, f) { const o = this.o, c = Math.cos(o.r), s = Math.sin(o.r); this.o = { x: o.x + x * c + z * s, y: o.y + y, z: o.z - x * s + z * c, r: o.r + r }; const v = f(this); this.o = o; return v; }
   world(x, z) { const o = this.o, c = Math.cos(o.r), s = Math.sin(o.r); return [o.x + x * c + z * s, o.z - x * s + z * c]; }
@@ -159,6 +159,7 @@ export class Builder {
     const g = geo.index ? geo.toNonIndexed() : geo; if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); if (ry) g.rotateY(ry); g.translate(x, y, z); if (this.o.r) g.rotateY(this.o.r); g.translate(this.o.x, this.o.y, this.o.z);
     for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(k)) g.deleteAttribute(k);
     { const p = g.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = p.getY(i) - this.o.y; g.setAttribute("aG", new THREE.BufferAttribute(a, 1)); } // גובה מעל הקרקע, ללכלוך בתחתית הקירות
+    if (mat === this.M.lamp) { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); if (c.y - this.o.y > .8) this.lights.push([c.x, c.y, c.z]); } // לתאורת הלילה (night.js)
     const l = this.b.get(mat); if (l) l.push(g); else this.b.set(mat, [g]);
   }
   // מכשול: מלבן (w,d) או עיגול (r). h = גובה, כדי שהמצלמה תדע מה מסתיר

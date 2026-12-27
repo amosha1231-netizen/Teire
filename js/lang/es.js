@@ -1596,4 +1596,8 @@ window.TEIRE_LANG = {
   "איכות גרפיקה": "Calidad gráfica",
   "גרפיקה": "GRÁFICOS",
   "מ׳": "m",
+  "מעבר ליום": "Cambiar a día",
+  "מעבר ללילה גשום": "Cambiar a noche lluviosa",
+  "לילה גשום 🌧️": "Noche lluviosa 🌧️",
+  "בוקר טוב ☀️": "Buenos días ☀️",
 };

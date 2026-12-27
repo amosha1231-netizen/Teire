@@ -9,7 +9,42 @@ const { floor } = Math;
 import { materials, tex, rnd } from "./build.js";
 
 export const time = { value: 0 };
-export const level = { v: 2 }; // כמו האיכות ב-main.js: 2 = הכול, 1 = טלפון (פחות דגימות), 0 = חסכוני (רק ערפל)
+export const level = { v: 2, n: 0 }; // כמו האיכות ב-main.js: 2 = הכול, 1 = טלפון (פחות דגימות), 0 = חסכוני (רק ערפל)
+// לילה (night.js): n=1 ב-level. הפנסים הקרובים, ופנסי הרכב (מיקום+עוצמה, כיוון)
+export const lamps = { pos: { value: [] }, col: { value: [] }, car: { value: new THREE.Vector4(0, -99, 0, 0) }, dir: { value: new THREE.Vector3(0, 0, 1) }, mir: { value: null }, mm: { value: new THREE.Matrix4() }, on: { value: 0 } };
+export const initLamps = n => { while (lamps.pos.value.length < n) { lamps.pos.value.push(new THREE.Vector4(0, -99, 0, 0)); lamps.col.value.push(new THREE.Color(0, 0, 0)); } };
+const NHEAD = n => `
+uniform vec4 rL[${n}];uniform vec3 rLc[${n}];uniform vec4 rCar;uniform vec3 rCarD;uniform sampler2D rMir;uniform mat4 rMm;uniform float rMon;float rPud=0.;
+`;
+// חלונות: היכן שהמרקם "מתכתי" (זכוכית). קרקע: רטובה, ובשקעים שלוליות
+const NSURF = {
+  wall: w => w ? `
+#ifdef USE_METALNESSMAP
+{ float gl=smoothstep(.55,.75,texture2D(metalnessMap,vMetalnessMapUv).b);vec2 ce=floor(vMetalnessMapUv*${w}.)+floor(vR.xz/37.)*7.;float h=fract(sin(dot(ce,vec2(12.99,78.23)))*43758.5);
+  totalEmissiveRadiance+=mix(vec3(1.,.50,.17),vec3(1.,.72,.40),fract(h*7.))*gl*step(${w > 1 ? ".62" : ".34"},h)*(.35+.65*fract(h*13.))*(.7+.6*texture2D(rN,vR.xy*.4+vR.z*.3).r)*${w > 1 ? ".55" : ".95"}; }
+#endif
+diffuseColor.rgb*=.86;roughnessFactor*=.72;` : "diffuseColor.rgb*=.86;roughnessFactor*=.72;",
+  ground: () => `{ float up=smoothstep(.93,.985,normalize((vec4(vNormal,0.)*viewMatrix).xyz).y);rPud=smoothstep(.45,.56,texture2D(rN,vR.xz*.031).r*.72+texture2D(rN,vR.xz*.13).r*.28)*up;
+    diffuseColor.rgb*=mix(.60,.40,rPud);roughnessFactor=mix(.60,.10,rPud);vec3 rp=texture2D(rB,vR.xz*.9+vec2(rT*.31,-rT*.23)).xyz+texture2D(rB,vR.zx*.7+vec2(-rT*.27,rT*.19)).xyz-1.;
+    normal=normalize(mix(normal,normalize(vNormal+(viewMatrix*vec4(rp.x,0.,rp.y,0.)).xyz*.07),.40+rPud*.55)); }`,
+  leaf: () => "roughnessFactor*=.7;", plain: () => "roughnessFactor*=.8;", man: () => "", water: () => "diffuseColor.rgb*=.5;",
+};
+const NLIT = (n, kind) => `{ vec3 wN=normalize((vec4(normal,0.)*viewMatrix).xyz),wV=normalize(cameraPosition-vR),wR=reflect(-wV,wN);
+  for(int i=0;i<${n};i++){ vec3 d=rL[i].xyz-vR;float q=dot(d,d);vec3 l=d*inversesqrt(q+.001);vec3 e=rLc[i]*rL[i].w;
+    reflectedLight.directDiffuse+=diffuseColor.rgb*e*2.6/(1.+q*.10)*max(dot(wN,l)*.75+.25,0.)*(1.-smoothstep(300.,900.,q));
+    ${/ground|water/.test(kind) ? `float s=max(dot(wR,l),0.);reflectedLight.directSpecular+=e*(pow(s,${kind === "water" ? "180." : "mix(28.,700.,rPud)"})*${kind === "water" ? "1.2" : "mix(.05,1.5,rPud)"});` : ""} }
+  if(rCar.w>0.){ vec3 d=vR-rCar.xyz;float q=dot(d,d);vec3 l=d*inversesqrt(q+.001);float c=smoothstep(.80,.985,dot(l,rCarD));reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.93,.80)*rCar.w*c*9./(1.+q*.022)*max(dot(wN,-l)*.6+.4,0.)*smoothstep(.2,1.4,q); } }`;
+// השתקפות של הרחוב בקרקע הרטובה (מחשב): אותה מצלמה הפוכה של המים
+const NMIR = "if(rMon>0.){vec4 k=rMm*vec4(vR,1.);vec2 u=k.xy/k.w+(normal.xy-normalize(vNormal).xy)*.10;float f=pow(1.-max(dot(normal,normalize(vViewPosition)),0.),3.);outgoingLight=mix(outgoingLight,texture2D(rMir,clamp(u,.002,.998)).rgb,(rPud*(.22+.70*f)+(1.-rPud)*f*.16)*rMon);}";
+const NFOG = n => `
+{ vec3 ry=vR-cameraPosition;float dd=length(ry);vec3 rd=ry/dd;float f=max(1.-exp(-dd*.0055*(.35+.9*exp(-max(vR.y,0.)*.05))),smoothstep(fogNear,fogFar,dd));if(fogNear>1000.)f=0.;
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.095,.088,.115),f*FOGK);
+#if RL>1
+  // האור שהגשם והאדים מפזרים בדרך אל העין (פתרון סגור לכל פנס)
+  for(int i=0;i<${n};i++){vec3 q=cameraPosition-rL[i].xyz;float b=dot(rd,q),s=inversesqrt(max(dot(q,q)-b*b,.05));gl_FragColor.rgb+=rLc[i]*rL[i].w*s*(atan((dd+b)*s)-atan(b*s))*.016;}
+#endif
+}
+`;
 const HEAD = `
 varying vec3 vR,vB;varying float vG;uniform float rT;uniform vec3 rSun;uniform sampler2D rN,rB;
 float rCloud(){
@@ -85,16 +120,19 @@ export function realize(mat, kind, sun) {
   if (!mat || !mat.isMeshStandardMaterial || mat.userData.real) return mat;
   const M = materials(1); shared = shared || { rT: time, rSun: { value: sun }, rN: { value: M.noise }, rB: { value: M.noiseN }, rTurf: { value: null }, rGrav: { value: null }, rRock: { value: null }, rPh: { value: 0 } }; if (pending) groundPhotos(...pending);
   if (kind === "ground" && !shared.rTurf.value) { shared.rTurf.value = groundTex(true); shared.rGrav.value = shared.rRock.value = groundTex(false); }
-  const prev = mat.onBeforeCompile, key = kind + "|" + prev.toString(); mat.userData.real = kind; mat.customProgramCacheKey = () => level.v + key;
+  const prev = mat.onBeforeCompile, key = kind + "|" + prev.toString(); mat.userData.real = kind; mat.customProgramCacheKey = () => level.v + "n" + level.n + (mat.userData.win || 0) + (mat.userData.flake || 0) + key;
   mat.onBeforeCompile = (s, r) => {
-    prev.call(mat, s, r); Object.assign(s.uniforms, shared);
+    prev.call(mat, s, r); Object.assign(s.uniforms, shared); const flake = mat.userData.flake && level.v ? "{ vec3 c=floor(vB*230.);vec3 h=fract(sin(vec3(dot(c,vec3(12.9,78.2,37.7)),dot(c,vec3(39.3,11.1,83.1)),dot(c,vec3(73.1,52.2,9.1))))*43758.5)-.5;normal=normalize(normal+h*.22*(1.-smoothstep(3.,14.,length(vViewPosition)))); }" : ""; const N = level.n && lamps.pos.value.length, fog = (N ? NFOG(N) : FOG).replace("FOGK", kind === "water" ? ".85" : "1.");
+    // גם ביום: three שומר את שתי הגרסאות של השיידר, ומשתמש לשתיהן באותם משתנים
+    Object.assign(s.uniforms, { rL: lamps.pos, rLc: lamps.col, rCar: lamps.car, rCarD: lamps.dir, rMir: lamps.mir, rMm: lamps.mm, rMon: lamps.on });
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nvarying vec3 vR,vB;varying float vG;${kind === "wall" ? "attribute float aG;" : ""}`)
       .replace("#include <project_vertex>", `#include <project_vertex>\nvB=position;{vec4 w=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nvR=(modelMatrix*w).xyz;vG=${kind === "wall" ? "aG" : "9."};}`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n#define RL ${level.v}\n` + HEAD + (kind === "ground" ? "uniform sampler2D rTurf,rGrav,rRock;uniform float rPh;" : ""))
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n#define RL ${level.v}\n` + HEAD + (N ? NHEAD(N) : "") + (kind === "ground" ? "uniform sampler2D rTurf,rGrav,rRock;uniform float rPh;" : ""))
       .replace("#include <color_fragment>", "#include <color_fragment>\n" + (level.v ? COL[kind] || "" : ""))
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + (level.v > (kind === "wall" ? 1 : 0) ? NRM[kind] || "" : ""))
-      .replace("#include <aomap_fragment>", `#include <aomap_fragment>\nfloat rc=rCloud();reflectedLight.directDiffuse*=rc;reflectedLight.directSpecular*=rc;${level.v ? LIT[kind] || "" : ""}`)
-      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\n#ifdef USE_FOG\n" + FOG.replace("FOGK", kind === "water" ? ".85" : "1.") + "#endif\n").replace("#include <fog_fragment>", "");
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + (level.v > (kind === "wall" ? 1 : 0) ? NRM[kind] || "" : "") + flake)
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + (N ? `#ifdef USE_FOG\n${NSURF[kind](mat.userData.win)}\n#endif\n` : ""))
+      .replace("#include <aomap_fragment>", `#include <aomap_fragment>\nfloat rc=rCloud();reflectedLight.directDiffuse*=rc;reflectedLight.directSpecular*=rc;${level.v ? LIT[kind] || "" : ""}${N ? `\n#ifdef USE_FOG\n${NLIT(N, kind)}\n#endif\n` : ""}`)
+      .replace("#include <opaque_fragment>", (N && kind === "ground" && level.v > 1 ? "#ifdef USE_FOG\n" + NMIR + "\n#endif\n" : "") + "#include <opaque_fragment>\n#ifdef USE_FOG\n" + fog + "#endif\n").replace("#include <fog_fragment>", "");
   };
   mat.needsUpdate = true; return mat;
 }
@@ -121,7 +159,7 @@ export class AOPass extends Pass {
     this.m3 = m({ tC: { value: null }, tA: { value: this.b.texture } }, DEPTH + `uniform sampler2D tC,tA,tR;uniform float ray,mb;uniform mat4 inv,pv;void main(){vec4 c=texture2D(tC,vUv);
       if(mb>0.){vec3 p=vp(vUv);vec4 q=pv*(inv*vec4(p,1.));vec2 v=(vUv-q.xy/q.w*.5-.5)*mb*smoothstep(9.,16.,-p.z);float l=length(v);if(l>.045)v*=.045/l;for(int i=1;i<8;i++)c+=texture2D(tC,vUv-v*float(i)/7.);c/=8.;}
       c.rgb+=texture2D(tR,vUv).rgb*vec3(1.,.86,.62)*ray;float a=texture2D(tA,vUv).r;float l=dot(c.rgb,vec3(.3,.59,.11));gl_FragColor=vec4(c.rgb*mix(vec3(1.),mix(vec3(a*.96,a*.98,a),vec3(1.),smoothstep(1.2,3.,l)),1.),c.a);}`);
-    this.c = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false }); this.move = 0; this.prev = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.sun = sun;
+    this.c = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false }); this.move = 0; this.rays = 1; this.prev = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.sun = sun;
     this.m4 = m({ ...u(), tC: { value: null }, sp: { value: new THREE.Vector2() } }, DEPTH + `uniform sampler2D tC;uniform vec2 sp;void main(){vec2 d=(sp-vUv)/28.*.85,u=vUv+d*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));vec3 s=vec3(0.);float w=1.;
       for(int i=0;i<28;i++){vec2 q=clamp(u,0.,1.);if(texture2D(tDepth,q).x>.99999)s+=clamp(texture2D(tC,q).rgb-.62,0.,1.6)*w;w*=.955;u+=d;}gl_FragColor=vec4(s/28.,1.);}`);
     Object.assign(this.m3.uniforms, u(), { tR: { value: this.c.texture }, ray: { value: 0 }, mb: { value: 0 }, inv: { value: new THREE.Matrix4() }, pv: { value: this.prev } });
@@ -133,7 +171,7 @@ export class AOPass extends Pass {
     const go = (m, to) => { this.q.material = m; r.setRenderTarget(to); this.q.render(r); }; go(this.m1, this.a); go(this.m2, this.b);
     // השמש על המסך. הקרניים נראות רק כשמסתכלים לכיוון שלה
     const U = this.m3.uniforms, f = this.f = this.f || new THREE.Vector3(), s = this.s = this.s || new THREE.Vector4(); this.vp.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); c.getWorldDirection(f);
-    const k = Math.max(0, f.x * this.sun.x + f.z * this.sun.z - .1) * .34; U.ray.value = k; if (k > 0) { s.set(this.sun.x, this.sun.y, this.sun.z, 0).applyMatrix4(this.vp); this.m4.uniforms.sp.value.set(s.x / s.w * .5 + .5, Math.min(s.y / s.w * .5 + .5, 1.6)); this.m4.uniforms.tC.value = read.texture; go(this.m4, this.c); }
+    const k = Math.max(0, f.x * this.sun.x + f.z * this.sun.z - .1) * .34 * this.rays; U.ray.value = k; if (k > 0) { s.set(this.sun.x, this.sun.y, this.sun.z, 0).applyMatrix4(this.vp); this.m4.uniforms.sp.value.set(s.x / s.w * .5 + .5, Math.min(s.y / s.w * .5 + .5, 1.6)); this.m4.uniforms.tC.value = read.texture; go(this.m4, this.c); }
     U.mb.value = this.move; U.inv.value.copy(c.matrixWorld);
     this.m3.uniforms.tC.value = read.texture; go(this.m3, this.renderToScreen ? null : write); this.prev.copy(this.vp);
   }
