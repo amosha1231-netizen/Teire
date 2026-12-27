@@ -1142,7 +1142,8 @@
       if (!g || !g.pos) return;
       const p = g.pos(); pos.x = p.x; pos.y = p.y; me.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%)`; me.style.zIndex = 5000;
       g.pause(true); city.classList.add("bigmap");
-      view.k = Math.max(.52, Math.min(.8, city.clientWidth / W)); view.x = city.clientWidth / 2 - p.x * view.k; view.y = city.clientHeight / 2 - p.y * view.k; place();
+      if (!world.querySelector(".w3-aerial")) { try { const c = g.aerial(); c.className = "w3-aerial"; world.prepend(c); city.classList.add("has-aerial"); } catch (e) { console.error(e); } } // בלי תצלום נשארת המפה המצוירת
+      view.k = Math.max(.52, Math.min(1.15, city.clientWidth / W)); view.x = city.clientWidth / 2 - p.x * view.k; view.y = city.clientHeight / 2 - p.y * view.k; place();
       if (!city.querySelector(".w3-map-ui")) city.insertAdjacentHTML("beforeend", `<div class="w3-map-ui"><b>לאן הולכים?</b><button type="button" class="w3-map-x" aria-label="סגירת המפה">✕</button></div><div class="w3-map-card card" hidden></div>`);
       city.querySelector(".w3-map-x").onclick = closeMap; city.querySelector(".w3-map-card").hidden = true;
     }

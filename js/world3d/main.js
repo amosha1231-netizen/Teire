@@ -85,9 +85,9 @@ async function build(def, prog) {
   prog(.2); await tick();
 
   // --- ציור הקרקע: צבע לפי האזור, דרכים, רחבות ומדרכות ---
-  const sc = Q > 0 ? min(2, 2048 / def.W) : 1, cw = round(def.W * sc), ch = round(def.H * sc), cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; const g = cv.getContext("2d");
+  let low; const sc = Q > 0 ? min(2, 2048 / def.W) : 1, cw = round(def.W * sc), ch = round(def.H * sc), cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; const g = cv.getContext("2d");
   {
-    const lw = round(cw / 5), lh = round(ch / 5), low = document.createElement("canvas"); low.width = lw; low.height = lh; const lx = low.getContext("2d"), im = lx.createImageData(lw, lh);
+    const lw = round(cw / 5), lh = round(ch / 5); low = document.createElement("canvas"); low.width = lw; low.height = lh; const lx = low.getContext("2d"), im = lx.createImageData(lw, lh);
     for (let j = 0; j < lh; j++) for (let i = 0; i < lw; i++) {
       const X = i / lw * def.W, Y = j / lh * def.H, w = 26, a = def.ground[def.region(X + (noise(X / 20, Y / 20) - .5) * w * 2, Y + (noise(X / 20 + 9, Y / 20) - .5) * w * 2)], b = def.ground[def.region(X + w, Y + w)], L = sample(landD, X, Y);
       const n = fbm(X / 40 + 7, Y / 40, 4), dry = smooth(.42, .66, n), k = .8 + n * .42, beach = 1 - smooth(8, 30, L), o = (j * lw + i) * 4;
@@ -105,6 +105,8 @@ async function build(def, prog) {
       carpet(p) { trace(p); g.closePath(); g.fillStyle = "#7d1d26"; g.fill(); g.strokeStyle = "#d3a545"; g.lineWidth = 3; g.stroke(); },
     });
   }
+  // הדרכים נמוגות בשולי הציור, כדי שלא יימתחו על הגבעות שמחוץ לעיר
+  if (m > 0) { const e = 34 * sc, f = document.createElement("canvas"); f.width = cw; f.height = ch; const q = f.getContext("2d"); q.drawImage(low, 0, 0, cw, ch); q.globalCompositeOperation = "destination-out"; q.filter = "none"; for (let i = 0; i < 12; i++) { q.fillStyle = `rgba(0,0,0,${.1 + i * .07})`; const t = e * (i + 1) / 12; q.fillRect(t, t, cw - 2 * t, ch - 2 * t); } g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(f, 0, 0); }
   prog(.4); await tick();
   const gt = tex(cv, true, false); M.noiseN.repeat.set(1, 1);
   const gm = new THREE.MeshStandardMaterial({ map: gt, vertexColors: true, roughness: .96, envMapIntensity: .55 });
@@ -163,8 +165,8 @@ async function build(def, prog) {
   prog(.86); await tick();
 
   // --- דשא סביב השחקן ---
-  let grass = null; const GN = [0, 900, 2600][Q];
-  if (GN) { const [geo, mt] = V.grass.parts[0], im = new THREE.InstancedMesh(geo, mt, GN); im.frustumCulled = false; im.receiveShadow = true; const seeds = []; for (let i = 0; i < GN; i++) seeds.push([rnd(), rnd(), rnd() * 6.3, .7 + rnd() * .8]); S.add(im); grass = { im, seeds, x: 1e9, z: 1e9 }; }
+  let grass = null; const GN = [0, 1500, 4200][Q];
+  if (GN) { const [geo, mt] = V.grass.parts[0], im = new THREE.InstancedMesh(geo, mt, GN); im.frustumCulled = false; im.receiveShadow = true; const seeds = []; for (let i = 0; i < GN; i++) seeds.push([rnd(), rnd(), rnd() * 6.3, .5 + rnd() * rnd() * 1.1]); S.add(im); grass = { im, seeds, x: 1e9, z: 1e9 }; }
 
   // --- מפת הליכה למסלול (GPS): תא שאפשר לעבור בו = 1 ---
   const walk = new Uint8Array(nx * ny);
@@ -229,8 +231,9 @@ async function makeRide(id) {
   // מכוניות: "Car Concept" של Eric Chadwick (Khronos), CC BY 4.0, בלי לוגואים (ראו vendor/README.txt)
   carP = carP || new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`../../assets/city3d/${quality > 1 ? "car" : "car-lo"}.glb`, import.meta.url).href);
   const paint = { car: "#1a4fb0", lux: "#0d0e12", limo: "#eceae4" }[id] || "#1a4fb0", c = (await carP).scene.clone(true);
-  c.traverse(o => { if (!o.isMesh) return; o.castShadow = true; const n = o.material.name || ""; if (/Paint|Panel/.test(n)) o.material = new THREE.MeshPhysicalMaterial({ color: paint, metalness: id === "limo" ? .1 : .5, roughness: .3, clearcoat: 1, clearcoatRoughness: .04 }); else if (/Glass/.test(n)) { o.material = o.material.clone(); o.material.color.set("#0e1318"); o.material.transparent = false; o.material.metalness = .9; o.material.roughness = .05; } else if (id === "lux" && /Rim|Wheel|Alloy/i.test(n)) { o.material = o.material.clone(); o.material.color.set("#d8a93a"); } });
-  const inner = new THREE.Group(); inner.add(c); const b = new THREE.Box3().setFromObject(c), z = b.getSize(new THREE.Vector3()), s = 4.3 / max(z.x, z.z); c.scale.setScalar(s); if (z.x > z.z) c.rotation.y = PI / 2; const b2 = new THREE.Box3().setFromObject(c); c.position.y -= b2.min.y; if (id === "limo") inner.scale.z = 1.45; g.add(inner); out.hide = true; out.cam = id === "limo" ? 9.5 : 8; return out;
+  c.traverse(o => { if (!o.isMesh) return; o.castShadow = true; const n = o.material.name || ""; if (/Paint|Panel/.test(n)) o.material = new THREE.MeshPhysicalMaterial({ color: paint, metalness: id === "limo" ? .1 : .5, roughness: .3, clearcoat: 1, clearcoatRoughness: .04 }); else if (/Glass/.test(n)) { o.material = o.material.clone(); o.material.color.set("#0e1318"); o.material.transparent = false; o.material.metalness = .9; o.material.roughness = .05; } else if (/^Tire/.test(n)) { o.material = o.material.clone(); o.material.color.set("#16181b"); o.material.metalness = 0; o.material.roughness = .9; } else if (/Disc|Brake$/.test(n)) { o.material = o.material.clone(); o.material.color.set("#4b5058"); } else if (id !== "lux" && /^Rim/.test(n)) { o.material = o.material.clone(); o.material.color.set("#aab0b8"); o.material.metalness = .9; o.material.roughness = .25; } else if (id === "lux" && /Rim|Wheel|Alloy/i.test(n)) { o.material = o.material.clone(); o.material.color.set("#d8a93a"); } });
+  const inner = new THREE.Group(); inner.add(c); const b = new THREE.Box3().setFromObject(c), z = b.getSize(new THREE.Vector3()), s = 4.3 / max(z.x, z.z); c.scale.setScalar(s); if (z.x > z.z) c.rotation.y = PI / 2; const b2 = new THREE.Box3().setFromObject(c, true); // מדויק: הגלגלים מסובבים, והתיבה המשוערת גבוהה מדי
+  c.position.y -= b2.min.y; if (id === "limo") inner.scale.z = 1.45; g.add(inner); out.hide = true; out.cam = id === "limo" ? 9.5 : 8; return out;
 }
 
 // ---------- פתיחה: מה שרואים ומשחקים ----------
@@ -280,12 +283,12 @@ export async function open(o) {
   const settle = () => { if (ok(P.x, P.z)) return; for (let q = 1; q < 220; q++) for (let a = 0; a < 16; a++) { const x = P.x + cos(a * PI / 8) * q * .8, z = P.z + sin(a * PI / 8) * q * .8; if (x > 0 && z > 0 && ok(x, z)) { P.x = x; P.z = z; return; } } };
   settle(); P.y = W.height(P.x, P.z);
   const V = { yaw: 0, pitch: .20, dist: 4.6, hold: 0 }; // yaw = הכיוון שהמצלמה מסתכלת אליו (0 = צפונה)
-  { const n = W.spots.reduce((b, s) => hypot(s.dx - P.x, s.dz - P.z) < hypot(b.dx - P.x, b.dz - P.z) ? s : b, W.spots[0]); if (n && hypot(n.dx - P.x, n.dz - P.z) > 4) V.yaw = Math.atan2(-(n.wx - P.x), -(n.wz - P.z)); P.yaw = V.yaw + PI; }
+  { const n = W.spots.reduce((b, s) => hypot(s.dx - P.x, s.dz - P.z) < hypot(b.dx - P.x, b.dz - P.z) ? s : b, W.spots[0]); if (n && hypot(n.dx - P.x, n.dz - P.z) > 4) V.yaw = Math.atan2(-(n.wx - P.x), -(n.wz - P.z)); if (o.town) { const l = W.spots.filter(s => !s.exit).map(s => ({ s, d: hypot(s.dx - P.x, s.dz - P.z) })).filter(q => q.d > 4).sort((a, b) => a.d - b.d)[0], p = l && route(W, P.x, P.z, l.s.dx, l.s.dz); if (p) { let q = p[p.length - 1]; for (const k of p) if (hypot(k[0] - P.x, k[1] - P.z) > 9) { q = k; break; } V.yaw = Math.atan2(-(q[0] - P.x), -(q[1] - P.z)); } } P.yaw = V.yaw + PI; }
 
   let ride = null, rideTok = 0;
   const rideBtn = $("[data-a=ride]");
-  async function setRide(on1) { P.riding = on1; try { sessionStorage.setItem("teire.w3.ride", on1 ? "1" : "0"); } catch (e) { /* ignore */ } rideBtn.innerHTML = icon(on1 ? "walk" : "car"); if (on1 && !ride) { const t = ++rideTok, q = await makeRide(o.rideId); if (!alive || t !== rideTok) return; ride = q; dyn.add(q.group); } if (ride) ride.group.visible = P.riding; $(".w3-credit").hidden = !(P.riding && ride && ride.hide); }
-  if (o.rideId) { rideBtn.hidden = false; let was = "1"; try { was = sessionStorage.getItem("teire.w3.ride") || "0"; } catch (e) { /* ignore */ } setRide(was === "1"); }
+  async function setRide(on1) { P.riding = on1 && !!ride; try { sessionStorage.setItem("teire.w3.ride", on1 ? "1" : "0"); } catch (e) { /* ignore */ } rideBtn.innerHTML = icon(on1 ? "walk" : o.rideId === "carriage" || o.rideId === "fire" ? "cart" : "car"); if (on1 && !ride) { const t = ++rideTok, q = await makeRide(o.rideId); if (!alive || t !== rideTok) return; ride = q; dyn.add(q.group); P.riding = true; } else rideTok++; if (ride) ride.group.visible = P.riding; $(".w3-credit").hidden = !(P.riding && ride && ride.hide); }
+  if (o.rideId) { rideBtn.hidden = false; $(".w3-hud").classList.add("has-ride"); let was = "1"; try { was = sessionStorage.getItem("teire.w3.ride") || "0"; } catch (e) { /* ignore */ } setRide(was === "1"); }
 
   // ---------- מקומות: טבעת אור ליד הדלת, ושלט ----------
   const ringG = new THREE.TorusGeometry(1.35, .07, 8, 40).rotateX(PI / 2), wallG = new THREE.CylinderGeometry(1.35, 1.35, 1.5, 36, 1, true), fade = (() => { const c = document.createElement("canvas"); c.width = 4; c.height = 64; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(255,255,255,.85)"); x.fillStyle = g; x.fillRect(0, 0, 4, 64); return tex(c, true, false); })();
@@ -366,7 +369,7 @@ export async function open(o) {
     const hy = P.riding ? 1.7 : 1.42, D = P.riding && ride ? V.dist / 4.6 * ride.cam : V.dist, cy = cos(V.pitch), dx = sin(V.yaw) * cy, dz = cos(V.yaw) * cy, dy = sin(V.pitch), side = P.riding ? 0 : .28, tx = P.x + cos(V.yaw) * side, tz = P.z - sin(V.yaw) * side, ty = P.y + hy;
     // קיר בין המצלמה לשחקן: מתקרבים, כדי שתמיד יראו אותו
     let L = D; for (let t = .5; t <= D; t += .3) { const x = tx + dx * t, y = ty + dy * t, z = tz + dz * t; if (y < W.height(x, z) + .25) { L = t - .2; break; } let hit = false; for (const s of W.nearSolids(x, z)) if (y < s.h && (s.r ? hypot(x - s.x, z - s.z) < s.r + .2 : x > s.x0 - .25 && x < s.x1 + .25 && z > s.z0 - .25 && z < s.z1 + .25)) { hit = true; break; } if (hit) { L = t - .35; break; } }
-    L = max(.7, L); camD = camSnap || L < camD ? L : camD + (L - camD) * (1 - exp(-dt * 3));
+    L = max(P.riding ? 3.4 : .7, L); camD = camSnap || L < camD ? L : camD + (L - camD) * (1 - exp(-dt * 3));
     cp.set(tx + dx * camD, ty + dy * camD + .12, tz + dz * camD); if (camSnap) { cam.position.copy(cp); camSnap = false; } else cam.position.lerp(cp, 1 - exp(-dt * 16));
     lookAt.set(tx - dx * 3, ty - dy * 3 + .12, tz - dz * 3); cam.lookAt(lookAt); me.group.visible = camD > 1.1 && !(P.riding && ride && ride.hide);
     const f = (cam.aspect < 1 ? 62 : 54) + min(12, max(0, P.v - 5) * .75); if (abs(f - cam.fov) > .05) { cam.fov += (f - cam.fov) * (1 - exp(-dt * 4)); cam.updateProjectionMatrix(); }
@@ -390,7 +393,7 @@ export async function open(o) {
     if (ride && P.riding) { const q = ride.group; q.position.set(P.x, P.y + .02, P.z); q.rotation.set(0, P.yaw, 0, "YXZ"); const f = 1.6, a = W.height(P.x + sin(P.yaw) * f, P.z + cos(P.yaw) * f), b = W.height(P.x - sin(P.yaw) * f, P.z - cos(P.yaw) * f); q.rotation.order = "YXZ"; q.rotation.x = -Math.atan2(a - b, 2 * f); q.rotation.z = -max(-.05, min(.05, P.turn * .05)); q.position.y = max(P.y, (a + b) / 2); ride.step(dt, P.v); const s = ride.seat; me.group.position.set(P.x + sin(P.yaw) * s[2], q.position.y + s[1], P.z + cos(P.yaw) * s[2]); }
     blob.position.set(P.x, W.height(P.x, P.z) + .05, P.z); blob.visible = !P.riding && !(quality > 0); aura.visible = o.boosted(); if (aura.visible) aura.position.set(P.x, P.y + .95, P.z);
     W.sun.target.position.set(P.x - sin(V.yaw) * 14, P.y, P.z - cos(V.yaw) * 14); W.sun.position.copy(W.sun.target.position).addScaledVector(SUN, 95); W.skyM.position.copy(cam.position); R.sky.mat.uniforms.t.value = T0; if (W.water) W.water.userData.u.t.value = T0;
-    for (const m of marks) { const d = hypot(m.s.dx - P.x, m.s.dz - P.z); m.g.visible = d < 90; m.g.children[1].scale.y = 1 + sin(T0 * 2.4) * .14; const l = hypot(m.s.wx - cam.position.x, m.s.wz - cam.position.z); m.lb.visible = l < 105 && l > 8 || m.s === target; if (m.lb.visible) { const k = min(l, 130) * (cam.aspect < 1 ? .038 : .034) * m.lb.userData.h; m.lb.scale.set(k * m.lb.userData.r, k, 1); m.lb.material.opacity = m.s === target ? 1 : 1 - max(0, min(1, (l - 80) / 25)); } }
+    for (const m of marks) { const d = hypot(m.s.dx - P.x, m.s.dz - P.z); m.g.visible = d < 90; m.g.children[1].scale.y = 1 + sin(T0 * 2.4) * .14; m.g.children[1].material.opacity = .06 + .5 * min(1, max(0, d - 1.4) / 3); const l = hypot(m.s.wx - cam.position.x, m.s.wz - cam.position.z); m.lb.visible = l < 105 && l > 8 || m.s === target; if (m.lb.visible) { const k = min(l, 130) * (cam.aspect < 1 ? .038 : .034) * m.lb.userData.h; m.lb.scale.set(k * m.lb.userData.r, k, 1); m.lb.material.opacity = m.s === target ? 1 : 1 - max(0, min(1, (l - 80) / 25)); } }
     foods.forEach((f, i) => { f.g.position.y = W.height(f.wx, f.wz) + 1.05 + sin(T0 * 2 + i) * .13; }); beam.rotation.y = T0 * .4; if (beam.visible) beam.material.opacity = .42 * max(0, min(1, (hypot(beam.position.x - P.x, beam.position.z - P.z) - 5) / 14));
     for (const e of W.fx) { e.t = (e.t + dt * (e.fire ? .75 : .55)) % 1; const s = e.f.s, t = e.t; if (e.fire) { e.s.position.set(e.f.at[0] + sin(e.a) * s * .32 * (1 - t), e.f.at[2] + t * s * 1.7, e.f.at[1] + cos(e.a) * s * .32 * (1 - t)); e.s.scale.setScalar(s * .8 * (1 - t * .75)); e.s.material.opacity = (1 - t) * .8; } else { e.s.position.set(e.f.at[0] + sin(e.a) * t * s, e.f.at[2] + (t * 2.3 - t * t * 3) * s * .8, e.f.at[1] + cos(e.a) * t * s); e.s.scale.setScalar(.22 + t * .3); e.s.material.opacity = .7 * (1 - t); } }
     // דשא: זז עם השחקן בקפיצות של 4 מטר
@@ -416,11 +419,20 @@ export async function open(o) {
   cleanup = () => { save(); S.remove(dyn); [me, ...npcs.map(n => n.p), ...[...peers.values()].map(e => e.p)].forEach(p => p.dispose()); if (ride) ride.dispose(); dyn.traverse(q => { if (q.isSprite && q.material.map !== _dot) q.material.map.dispose(); }); if (R.comp) { R.comp.dispose(); R.comp = null; } };
   prog(1); step(.001); camera(.016); world(.016); draw(); hudTick(); $(".w3-hud").hidden = false; const ld = $(".w3-load"); ld.classList.add("out"); setTimeout(() => ld.remove(), 500);
   last = performance.now(); if (!DEBUG) raf = requestAnimationFrame(frame);
-  Object.assign(api, { goTo, teleport, setTarget, reloadFoods: loadFoods, pos: pxPos, pause(v) { root.classList.toggle("w3-paused", v); last = performance.now(); if (v) for (const k in keys) keys[k] = 0; }, ready: true });
-  if (DEBUG) window.__w3 = { P, V, W, api, setRide, marks, keys, stick, npcs, run(sec, dt = .033) { for (let t = 0; t < sec; t += dt) { step(dt); camera(dt); world(dt); } hudTick(); draw(); }, snap() { camSnap = true; camera(.016); world(.016); hudTick(); draw(); }, info: () => ({ calls: r.info.render.calls, tris: r.info.render.triangles, tex: r.info.memory.textures, geo: r.info.memory.geometries, q: quality }), start() { last = performance.now(); raf = requestAnimationFrame(frame); } };
+  // תצלום אוויר של העולם כולו, לרקע של המפה הגדולה. נצלם פעם אחת ונשמר
+  function aerial() {
+    if (W.aerial) return W.aerial;
+    const w = W.def.W, h = W.def.H, k = min(1, 2000 / max(w, h)), pw = round(w * k), ph = round(h * k), c = document.createElement("canvas"), oc = new THREE.OrthographicCamera(-w * K / 2, w * K / 2, h * K / 2, -h * K / 2, 1, 400), sh = W.sun.shadow.camera, keep = [sh.left, sh.right, sh.top, sh.bottom, sh.near, sh.far], f = [S.fog.near, S.fog.far];
+    const cx = w * K / 2, cz = h * K / 2, R1 = hypot(w, h) * K / 2; oc.position.set(cx, 200, cz); oc.up.set(0, 0, -1); oc.lookAt(cx, 0, cz);
+    Object.assign(sh, { left: -R1, right: R1, top: R1, bottom: -R1, near: 1, far: 1400 }); sh.updateProjectionMatrix(); W.sun.target.position.set(cx, 0, cz); W.sun.position.copy(W.sun.target.position).addScaledVector(SUN, 600); S.fog.near = 5e3; S.fog.far = 6e3; dyn.visible = false; W.skyM.visible = false; if (W.grass) W.grass.im.visible = false;
+    r.setPixelRatio(1); r.setSize(pw, ph, false); r.render(S, oc); c.width = pw; c.height = ph; c.getContext("2d").drawImage(r.domElement, 0, 0);
+    [sh.left, sh.right, sh.top, sh.bottom, sh.near, sh.far] = keep; sh.updateProjectionMatrix(); [S.fog.near, S.fog.far] = f; dyn.visible = W.skyM.visible = true; if (W.grass) W.grass.im.visible = quality > 0; world(0); setup(); draw(); return W.aerial = c;
+  }
+  Object.assign(api, { goTo, aerial, teleport, setTarget, reloadFoods: loadFoods, pos: pxPos, pause(v) { root.classList.toggle("w3-paused", v); last = performance.now(); if (v) for (const k in keys) keys[k] = 0; }, ready: true });
+  if (DEBUG) window.__w3 = { P, V, W, api, setRide, async force(id) { if (ride) dyn.remove(ride.group); ride = null; o.rideId = id; await setRide(true); }, marks, keys, stick, npcs, run(sec, dt = .033) { for (let t = 0; t < sec; t += dt) { step(dt); camera(dt); world(dt); } hudTick(); draw(); }, snap() { camSnap = true; camera(.016); world(.016); hudTick(); draw(); }, info: () => ({ calls: r.info.render.calls, tris: r.info.render.triangles, tex: r.info.memory.textures, geo: r.info.memory.geometries, q: quality }), start() { last = performance.now(); raf = requestAnimationFrame(frame); } };
   if (o.onReady) o.onReady(api);
   return api;
 }
 // חומרים וצמחים משותפים לכל העולמות ולכן לא נמחקים, רק מה ששייך לעולם הזה
 function drop(W) { const keep = new Set(Object.values(vegetation()).flatMap(k => k.parts.map(p => p[0]))); keep.add(R.sky.geo); W.S.traverse(q => { if (q.geometry && !keep.has(q.geometry) && !q.isSprite) q.geometry.dispose(); if (q.isInstancedMesh) q.dispose(); if (q.isMesh && q.material.map && q.material.vertexColors) { q.material.map.dispose(); q.material.dispose(); } }); W.sun.dispose(); }
-function icon(n) { const p = { jump: '<path d="M12 19V6M6 11l6-6 6 6"/>', car: '<path d="M4 16v-4l2-5h12l2 5v4zM4 12h16"/><circle cx="7.5" cy="16.5" r="1.6"/><circle cx="16.5" cy="16.5" r="1.6"/>', walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="M12.5 8l-1 6 3 3 1 4M11.500 14l-3 6M8 12l2-3.500 3-.5 2 3 2.500 1"/>' }[n]; return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`; }
+function icon(n) { const p = { jump: '<path d="M12 19V6M6 11l6-6 6 6"/>', car: '<path d="M4 16v-4l2-5h12l2 5v4zM4 12h16"/><circle cx="7.5" cy="16.5" r="1.6"/><circle cx="16.5" cy="16.5" r="1.6"/>', cart: '<circle cx="8" cy="16" r="4"/><path d="M8 12v8M4 16h8M12 15h8M4 11V6M4 9h9"/>', walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="M12.5 8l-1 6 3 3 1 4M11.500 14l-3 6M8 12l2-3.500 3-.5 2 3 2.500 1"/>' }[n]; return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`; }
