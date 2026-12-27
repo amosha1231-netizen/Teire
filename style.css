@@ -1368,3 +1368,29 @@ body.c3-on .bottom-nav, body.c3-on .tabs { display: none; }
 .c3-err { max-width: 420px; margin: 20vh auto 0; padding: 20px; text-align: center; color: #fff; }
 .c3-q[hidden], .c3-hud[hidden] { display: none; }
 .c3-pedals { direction: ltr; }
+
+/* ---------- מרוץ במכתש רמון בתלת מימד (js/ramon3d.js) ---------- */
+.rm .c3-top { gap: 10px; }
+.rm-lives { font-size: 1.3rem; text-shadow: 0 2px 4px #000; letter-spacing: 2px; }
+.rm-q { position: absolute; top: calc(62px + env(safe-area-inset-top)); left: 10px; right: 10px; margin: 0 auto; max-width: 560px; background: rgba(18,12,10,.72); border: 1px solid rgba(255,212,0,.45); border-radius: 16px; padding: 8px 12px 10px; pointer-events: none; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.rm-qh { display: flex; justify-content: space-between; font-size: .85rem; font-weight: 700; color: #ffd400; }
+.rm-q h3 { margin: 4px 0 8px; font-size: 1.08rem; line-height: 1.35; color: #fff; }
+.rm-ans { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.rm-a { display: flex; gap: 6px; align-items: center; font-size: .88rem; line-height: 1.25; padding: 5px 7px; border-radius: 10px; background: rgba(255,255,255,.08); border-inline-start: 4px solid var(--c); }
+.rm-a b { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--c); color: #14101c; display: grid; place-items: center; font-size: .8rem; }
+.rm-toast { position: absolute; left: 12px; right: 12px; top: 44%; margin: 0 auto; max-width: 420px; text-align: center; padding: 10px 14px; border-radius: 14px; font-weight: 800; font-size: 1.1rem; pointer-events: none; }
+.rm-toast.ok { background: rgba(31,122,62,.88); }
+.rm-toast.bad { background: rgba(138,32,32,.9); font-size: 1rem; }
+.rm-toast small { font-weight: 400; opacity: .85; }
+.rm-toast[hidden], .rm-q[hidden] { display: none; }
+.rm-ctl { position: absolute; left: 12px; right: 12px; bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: flex-end; direction: ltr; pointer-events: none; }
+.rm-ctl > * { pointer-events: auto; }
+.rm-btn { width: 82px; height: 82px; border-radius: 50%; border: 2px solid rgba(255,255,255,.45); background: rgba(0,0,0,.35); color: #fff; font-size: 1.8rem; touch-action: manipulation; }
+.rm-btn:active { background: rgba(255,212,0,.45); }
+.rm .c3-spd { bottom: calc(112px + env(safe-area-inset-bottom)); }
+.rm-start p, .rm-end p { color: #f3eadb; line-height: 1.55; margin: 8px 0; }
+.rm-start h2, .rm-end h2 { color: #ffd400; margin: 0 0 6px; }
+.rm-end { text-align: center; }
+.rm-big { font-size: 3.2rem; font-weight: 900; color: #fff !important; margin: 4px 0 !important; }
+.rm-exit { width: 100%; margin-top: 8px; text-align: center; }
+.rm-link { display: block; margin-top: 8px; }
