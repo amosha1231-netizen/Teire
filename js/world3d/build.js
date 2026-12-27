@@ -148,6 +148,7 @@ export class Builder {
   put(mat, geo, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) {
     const g = geo.index ? geo.toNonIndexed() : geo; if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); if (ry) g.rotateY(ry); g.translate(x, y, z); if (this.o.r) g.rotateY(this.o.r); g.translate(this.o.x, this.o.y, this.o.z);
     for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(k)) g.deleteAttribute(k);
+    { const p = g.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = p.getY(i) - this.o.y; g.setAttribute("aG", new THREE.BufferAttribute(a, 1)); } // גובה מעל הקרקע, ללכלוך בתחתית הקירות
     const l = this.b.get(mat); if (l) l.push(g); else this.b.set(mat, [g]);
   }
   // מכשול: מלבן (w,d) או עיגול (r). h = גובה, כדי שהמצלמה תדע מה מסתיר
