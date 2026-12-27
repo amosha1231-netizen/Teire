@@ -4,16 +4,13 @@
 // דגם המכונית: "Car Concept" של Eric Chadwick (Khronos glTF Sample Assets), רישיון CC BY 4.0.
 //   הסרנו ממנו את כל הלוגואים, הטקסטורות והפנים, וכיווצנו אותו (assets/city3d/car.glb).
 // מהירות בטלפון: הגאומטריה הקבועה מאוחדת לכמה עשרות קריאות ציור, החלונות מצוירים על הטקסטורה,
+// המראה (אוויר, עננים, הצללת פינות, טשטוש תנועה וצבע) מגיע מהמנוע המשותף js/real3d.js, כמו בכנפי נשרים.
 // ובמצב חסכוני (TeirePerf.lite) אין צללים והרזולוציה נמוכה יותר. אם הקצב נופל, יורדים רמה לבד.
 import * as THREE from "../vendor/three/three.module.min.js";
 import { GLTFLoader } from "../vendor/three/GLTFLoader.js";
 import { MeshoptDecoder } from "../vendor/three/meshopt_decoder.module.js";
 import { mergeGeometries } from "../vendor/three/BufferGeometryUtils.js";
-import { EffectComposer } from "../vendor/three/EffectComposer.js";
-import { RenderPass } from "../vendor/three/RenderPass.js";
-import { UnrealBloomPass } from "../vendor/three/UnrealBloomPass.js";
-import { OutputPass } from "../vendor/three/OutputPass.js";
-import { ShaderPass } from "../vendor/three/ShaderPass.js";
+import { makeAtmos, createPipe, cloudData, tex3D, noiseTexture, dressCar } from "./real3d.js";
 
 const HALLS = [
   { name: "היכל התורה", bx: 0, bz: 0, side: "s" },
@@ -27,9 +24,19 @@ const NB = 4, BL = 44, RW = 12, CELL = BL + RW, SIDEW = 4;      // 4x4 בלוק�
 const HALF = NB * CELL / 2;                                     // הכבישים במרכזי x,z = -HALF + i*CELL
 const roadAt = i => -HALF + i * CELL;                           // i = 0..NB
 
+const TIERS = [
+  { aa: 0, clouds: 0, dpr: 1 },
+  { aa: 2, clouds: 3, steps: 18, mb: 5, ao: 0, bloom: false, dpr: 1.3 },
+  { aa: 4, clouds: 2, steps: 36, mb: 8, ao: 14, bloom: true, dpr: 1.75 },
+];
+const CB = 650, CT = 1300;                                      // שכבת העננים
+// שעת זהב: שמש נמוכה וחמה, צללים ארוכים ואובך חם בסוף הרחוב
+const AT = makeAtmos({ sun: new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(73), THREE.MathUtils.degToRad(40)), turb: 3, ray: 1.4, fogA: 900, fogH: 70, fogAll: 6000, low: [1.02, .86, .84], high: [.78, .85, .98], gain: 1.05 });
+
 export async function start(root, api) {
   const lite0 = !!(window.TeirePerf && TeirePerf.lite);
-  let quality = lite0 ? 0 : 2; // 0 חסכוני, 1 רגיל (צללים), 2 מלא (צללים חדים, השתקפויות ואפקטים)
+  const forced = /[?&]flyq=([012])/.exec(location.search);
+  let quality = forced ? +forced[1] : lite0 ? 0 : matchMedia("(pointer:coarse)").matches ? 1 : 2; // 0 חסכוני, 1 רגיל (צללים), 2 מלא (צללים חדים, השתקפויות ואפקטים)
   let alive = true, raf = 0, paused = false;
   const cleanups = [];
   const on = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); cleanups.push(() => el.removeEventListener(ev, fn, o)); };
@@ -54,46 +61,34 @@ export async function start(root, api) {
 
   // ---------- renderer ----------
   const host = $("c3");
-  const r = new THREE.WebGLRenderer({ antialias: quality > 0, powerPreference: "high-performance" });
-  const dpr = () => Math.min(devicePixelRatio || 1, quality > 1 ? 1.75 : quality > 0 ? 1.4 : 1);
-  r.setPixelRatio(dpr());
-  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .58;
+  const r = new THREE.WebGLRenderer({ antialias: quality === 0, powerPreference: "high-performance" });
+  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .62;
   r.shadowMap.enabled = quality > 0; r.shadowMap.type = THREE.PCFSoftShadowMap;
   host.prepend(r.domElement); r.domElement.className = "c3-canvas";
   const S = new THREE.Scene();
-  const cam = new THREE.PerspectiveCamera(58, 1, .3, 1100);
-  // אפקטים (רק ברמה המלאה): הילה עדינה סביב אור חזק, צבעים של שעת זהב ושוליים כהים קצת, כמו בצילום
-  let comp = null;
-  const GRADE = { uniforms: { tDiffuse: { value: null } }, vertexShader: "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: "uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);vec3 l=c.rgb;float g=dot(l,vec3(.299,.587,.114));l+=mix(vec3(-.012,.004,.028),vec3(.03,.012,-.02),smoothstep(.1,.8,g));l=mix(vec3(g),l,1.12);l=(l-.5)*1.06+.5;vec2 d=vUv-.5;l*=1.-dot(d,d)*.55;gl_FragColor=vec4(clamp(l,0.,1.),c.a);}" };
-  function makeComp() {
-    if (comp) { comp.dispose(); comp = null; }
-    if (quality < 2) return;
-    comp = new EffectComposer(r); comp.addPass(new RenderPass(S, cam));
-    const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight;
-    comp.addPass(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), .22, .45, .96)); comp.addPass(new OutputPass()); comp.addPass(new ShaderPass(GRADE));
+  const cam = new THREE.PerspectiveCamera(58, 1, .3, 2400);
+  const uTime = { value: 0 }, tNzL = noiseTexture();
+  // עננים, הצללה, טשטוש תנועה וצבע (רמות 1-2)
+  let pipe = null, tShape = null, tDetail = null, lastW = 0, lastH = 0;
+  async function ensureClouds() { if (tShape) return; const d = await cloudData(p => prog(.05 + p * .1)); if (!alive || tShape) return; tShape = tex3D(d.shape, 64); tDetail = tex3D(d.detail, 32); }
+  function buildPipe() {
+    if (pipe) { pipe.dispose(); pipe = null; }
+    const T = TIERS[quality]; if (T.clouds && tShape) pipe = createPipe({ r, S, cam, T, atmos: AT, uTime, tNzL, tShape, tDetail, CB, CT, sharp: [12, 30], expo: .8, sat: 1.06 });
   }
-  function resize() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (comp) { comp.setPixelRatio(r.getPixelRatio()); comp.setSize(w, h); } }
-  resize(); on(window, "resize", resize);
+  function resize() { const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight; lastW = w; lastH = h; r.setPixelRatio(Math.min(devicePixelRatio || 1, TIERS[quality].dpr)); r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); buildPipe(); }
+  on(window, "resize", () => { if ((host.clientWidth || innerWidth) !== lastW || (host.clientHeight || innerHeight) !== lastH) resize(); });
 
   // ---------- sky + light ----------
-  // שעת זהב: שמש נמוכה וחמה, צללים ארוכים, אובך חם באופק ועננים.
-  // שמיים: מעבר צבע מכחול עמוק למעלה לכתום חם באופק, הילה סביב השמש (shader קטן וזול)
-  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(68), THREE.MathUtils.degToRad(40));
-  const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: sunDir } },
-    vertexShader: "varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}",
-    fragmentShader: "uniform vec3 sunDir;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=clamp(d.y,0.,1.);float s=max(dot(d,sunDir),0.);vec3 zen=vec3(.05,.16,.45),hor=vec3(1.,.62,.36),mid=vec3(.32,.5,.85);vec3 c=mix(hor,mid,smoothstep(0.,.22,h));c=mix(c,zen,smoothstep(.22,.9,h));c+=vec3(1.,.55,.25)*pow(s,6.)*.9+vec3(1.,.8,.55)*pow(s,40.)*1.5+vec3(30.,22.,14.)*pow(s,1500.);c=mix(c,vec3(.9,.62,.42),clamp(-d.y*4.,0.,1.));gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), skyMat); sky.frustumCulled = false; S.add(sky);
-  const sun = new THREE.DirectionalLight("#ffc890", 9); S.add(sun); S.add(sun.target);
+  AT.install(); cleanups.push(() => AT.restore());
+  S.fog = new THREE.Fog("#000", 1, 2);   // רק מדליק את האובך של real3d בכל החומרים
+  const sky = AT.addSky(r, S, 2100), sunDir = AT.SUN;
+  const sun = new THREE.DirectionalLight(new THREE.Color(...AT.SUNC.map(v => Math.pow(v, .62))), 8); S.add(sun); S.add(sun.target);
   sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 280 });
   const shadowRes = quality > 1 ? 2048 : 1024;
   sun.shadow.mapSize.set(shadowRes, shadowRes); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; sun.shadow.radius = 3; sun.shadow.camera.updateProjectionMatrix();
-  const hemi = new THREE.HemisphereLight("#9fb9e6", "#6b5038", .55); S.add(hemi);
-  S.fog = new THREE.Fog("#e7b58c", 90, 720);
+  const hemi = new THREE.HemisphereLight("#d8cbb8", "#a07a50", .55); S.add(hemi);
   const pm = new THREE.PMREMGenerator(r);
-  { const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(sky.geometry, skyMat)); S.environment = pm.fromScene(envScene, .02).texture; }
-  // עננים: כיפה עם טקסטורת רעש (מצוירת פעם אחת)
+  // ברמה החסכונית: עננים מצוירים על כיפה במקום עננים בנפח
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const perm = new Uint8Array(512); { const p = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) perm[i] = p[i & 255]; }
   const vn = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), fx = x - X, fy = y - Y, h = (i, j) => perm[(perm[(X + i) & 255] + Y + j) & 255] / 255, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); return h(0, 0) * (1 - u) * (1 - v) + h(1, 0) * u * (1 - v) + h(0, 1) * (1 - u) * v + h(1, 1) * u * v; };
@@ -105,8 +100,10 @@ export async function start(root, api) {
       d.data[k] = lit; d.data[k + 1] = lit * .93; d.data[k + 2] = lit * .86; d.data[k + 3] = a * 235; }
     x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping;
     const dome = new THREE.Mesh(new THREE.SphereGeometry(850, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false, side: THREE.BackSide, color: "#ffe2c4", toneMapped: false }));
-    dome.renderOrder = -1; S.add(dome); t.repeat.set(3, 1);
+    dome.renderOrder = -1; dome.visible = quality === 0; dome.name = "dome"; S.add(dome); t.repeat.set(3, 1);
   }
+  if (TIERS[quality].clouds) await ensureClouds();
+  if (!alive) return { stop() {} };
   prog(.15);
 
   // ---------- textures (painted on canvas) ----------
@@ -163,7 +160,7 @@ export async function start(root, api) {
         x.fillStyle = RGB(m, "#1f1b18", 15, 30, 200); x.beginPath(); x.moveTo(ax, h); x.lineTo(ax, 192); x.arc(ax + 222, 192, 222, Math.PI, 0); x.lineTo(ax + 444, h); x.fill();
         if (m === "c") { // חלון ראווה מואר עם מדפים
           const g = x.createLinearGradient(0, 200, 0, h); g.addColorStop(0, "#ffdca0"); g.addColorStop(1, "#7a5a36"); x.fillStyle = g; x.fillRect(ax + 30, 230, 384, h - 250);
-          for (let s = 0; s < 4; s++) { x.fillStyle = "#5a3e24"; x.fillRect(ax + 30, 270 + s * 58, 384, 8); for (let k = 0; k < 14; k++) { x.fillStyle = `hsl(${rnd() * 360},45%,${45 + rnd() * 20}%)`; x.fillRect(ax + 40 + k * 26, 238 + s * 58, 18, 32); } }
+          for (let s = 0; s < 4; s++) { x.fillStyle = "#5a3e24"; x.fillRect(ax + 30, 270 + s * 58, 384, 8); for (let k = 0; k < 14; k++) { x.fillStyle = `hsl(${rnd() < .7 ? 8 + rnd() * 34 : 195 + rnd() * 40},${22 + rnd() * 22}%,${20 + rnd() * 34}%)`; const bh = 22 + rnd() * 10; x.fillRect(ax + 40 + k * 26, 270 - bh + s * 58, 12 + rnd() * 11, bh); } }
           x.fillStyle = "rgba(255,255,255,.12)"; x.fillRect(ax + 60, 230, 40, h - 250);
         } else { x.fillStyle = RGB(m, "", 25, 25, 200); x.fillRect(ax + 30, 230, 384, h - 250); }
         x.fillStyle = RGB(m, "#3a3630", 140, 120, 150); x.fillRect(ax + 222 - 6, 200, 12, h - 200);
@@ -186,8 +183,8 @@ export async function start(root, api) {
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = 196 + rnd() * 34 | 0; x.fillStyle = RGB(m, `rgb(${v},${v - 9},${v - 24})`, 170 + rnd() * 30 | 0, 215 + rnd() * 30 | 0); x.fillRect(i * 128 + 3, j * 128 + 3, 122, 122);
       if (m === "c") { x.fillStyle = "rgba(70,55,35,.08)"; for (let k = 0; k < 8; k++) x.fillRect(i * 128 + rnd() * 120, j * 128 + rnd() * 120, 4 + rnd() * 10, 3); } }
   }, 4);
-  const leafT = (() => { const c = document.createElement("canvas"); c.width = 128; c.height = 256; const x = c.getContext("2d"); x.fillStyle = "#4a7a2e"; x.fillRect(61, 0, 6, 256);
-    for (let y = 6; y < 256; y += 4) { const L = Math.sin(y / 256 * Math.PI) * 56 + 6; x.strokeStyle = `rgb(${50 + rnd() * 40},${95 + rnd() * 45},${30 + rnd() * 15})`; x.lineWidth = 1.8; x.beginPath(); x.moveTo(64, y); x.lineTo(64 - L, y + 22); x.moveTo(64, y); x.lineTo(64 + L, y + 22); x.stroke(); }
+  const leafT = (() => { const c = document.createElement("canvas"); c.width = 128; c.height = 256; const x = c.getContext("2d"); x.fillStyle = "#8a8a4e"; x.fillRect(61, 0, 6, 256);
+    for (let y = 4; y < 236; y += 8) { const L = Math.pow(Math.sin(y / 240 * Math.PI), .6) * 54 + 6; x.strokeStyle = `rgb(${78 + rnd() * 40},${92 + rnd() * 34},${44 + rnd() * 18})`; x.lineWidth = 3; x.beginPath(); x.moveTo(64, y); x.lineTo(64 - L, y + 22); x.moveTo(64, y); x.lineTo(64 + L, y + 22); x.stroke(); }
     return mkTex(c, true); })();
   // צל רך במגע: פס כהה בבסיס הקירות ומתחת למכוניות (נראה טוב גם בלי צללים אמיתיים)
   const aoT = (() => { const c = document.createElement("canvas"); c.width = 4; c.height = 64; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, "rgba(0,0,0,.55)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 4, 64); const t = new THREE.CanvasTexture(c); return t; })();
@@ -201,14 +198,16 @@ export async function start(root, api) {
   const facades = STONES.map((b, i) => new THREE.MeshStandardMaterial({ ...P(facadeTex(b, SHUT[i])), envMapIntensity: 1 }));
   const mShop = new THREE.MeshStandardMaterial({ ...P(shopTex()), emissive: "#ffb060", emissiveIntensity: 0 });
   for (const k of ["map", "normalMap", "roughnessMap"]) asphalt[k].repeat.set(NB * CELL / 16, NB * CELL / 16);
-  const mRoad = new THREE.MeshStandardMaterial({ ...P(asphalt), envMapIntensity: .8 });
+  const mRoad = new THREE.MeshStandardMaterial({ ...P(asphalt), envMapIntensity: .8 , normalScale: new THREE.Vector2(.45, .45) });
   const mWalk = new THREE.MeshStandardMaterial({ ...P(paving) });
   const mLine = new THREE.MeshStandardMaterial({ color: "#efeadb", roughness: .55 });
   const mCurb = new THREE.MeshStandardMaterial({ color: "#c9c1b0", roughness: .8 });
   const mIron = new THREE.MeshStandardMaterial({ color: "#2a2c2e", metalness: .7, roughness: .4 });
   const mWhite = new THREE.MeshStandardMaterial({ color: "#e6e3dc", roughness: .45, metalness: .3 });
   const mSolar = new THREE.MeshStandardMaterial({ color: "#16233a", metalness: .7, roughness: .1 });
-  const mTrunk = new THREE.MeshStandardMaterial({ color: "#7b6650", roughness: 1 });
+  const barkT = pbr(128, 256, (x, m, w, h) => { x.fillStyle = RGB(m, "#6b573f", 70, 250); x.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) for (let i = 0; i < 8; i++) { const v = 92 + rnd() * 22 | 0; x.fillStyle = RGB(m, `rgb(${v + 22},${v},${v - 28})`, 130 + rnd() * 110 | 0, 235); const X = i * 16 + (y / 16 % 2) * 8; x.beginPath(); x.moveTo(X, y); x.lineTo(X + 15, y + 2); x.lineTo(X + 8, y + 19); x.fill(); } }, 4);
+  for (const k of ["map", "normalMap", "roughnessMap"]) barkT[k].repeat.set(2, 5);
+  const mTrunk = new THREE.MeshStandardMaterial(P(barkT));
   const mLeaf = new THREE.MeshStandardMaterial({ map: leafT, alphaTest: .45, side: THREE.DoubleSide, roughness: .75 });
   const mLamp = new THREE.MeshStandardMaterial({ color: "#fff", emissive: "#ffcf8a", emissiveIntensity: 1.5 });
   const AWN = ["#9a2b2b", "#2b5d9a", "#2f7a46", "#b07a1f", "#6a2b7a"].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .85, side: THREE.DoubleSide }));
@@ -217,6 +216,32 @@ export async function start(root, api) {
   const mDome = new THREE.MeshStandardMaterial({ color: "#8a949a", metalness: .9, roughness: .3 });
   const mAO = new THREE.MeshBasicMaterial({ map: aoT, transparent: true, depthWrite: false, color: "#000" });
   const mBlob = new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false });
+
+  // בלאי אמיתי: כתמים גדולים שלא חוזרים על עצמם, נזילות מתחת לגגות, אבק למטה, חלק מהחלונות מוארים, ואספלט עם אזורים חלקים
+  function weather(m, kind) {
+    m.onBeforeCompile = sh => { sh.uniforms.tNzL = { value: tNzL };
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vTW; varying vec3 vTN;").replace("#include <project_vertex>", "#include <project_vertex>\nvTW = (modelMatrix * vec4(transformed, 1.)).xyz; vTN = mat3(modelMatrix) * objectNormal;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+          uniform sampler2D tNzL; varying vec3 vTW; varying vec3 vTN; float wA, wB, wC;`)
+        .replace("#include <map_fragment>", `#include <map_fragment>
+          vec3 wn = abs(vTN); vec2 wp = wn.y > .6 ? vTW.xz : vec2(wn.x > wn.z ? vTW.z : vTW.x, vTW.y);
+          wA = texture(tNzL, wp / 2300.).r; wB = texture(tNzL, wp / 620. + .3).r; wC = texture(tNzL, wp / 90.).r;
+          float mac = wA * .5 + wB * .35 + wC * .15;
+          ${kind === "road" ? "diffuseColor.rgb *= .62 + .75 * mac; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24, .2, .155), smoothstep(.6, .8, mac) * .35);"
+          : kind === "walk" ? "diffuseColor.rgb *= .62 + .62 * mac;"
+          : `diffuseColor.rgb *= mix(vec3(.74, .7, .66), vec3(1.1, 1.08, 1.05), smoothstep(.25, .7, mac));
+             float drip = texture(tNzL, vec2(wp.x / 190., wp.y / 5200. + wA * .01)).r * .6 + texture(tNzL, vec2(wp.x / 60., wp.y / 2600.)).r * .4;
+             diffuseColor.rgb *= 1. - .34 * smoothstep(.52, .8, drip) * step(wn.y, .5);
+             diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, .55, .48), smoothstep(1.8, 0., vTW.y) * step(wn.y, .5) * .7);`}`);
+      if (kind === "road") sh.fragmentShader = sh.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * mix(1.05, .5, smoothstep(.45, .3, wA * .6 + wB * .4)), .2, 1.);");
+      if (kind === "wall" || kind === "shop") sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", `
+          { float gl = step(.72, metalnessFactor) * step(roughnessFactor, .2);
+          ${kind === "shop" ? "totalEmissiveRadiance += gl * texture2D(map, vMapUv).rgb * vec3(1., .72, .42) * .5;"
+          : "vec2 wc = floor(vMapUv); float hh = fract(sin(dot(wc + floor(vTW.xz / 9.) * 3.1, vec2(12.99, 78.2))) * 43758.5); totalEmissiveRadiance += gl * step(.83, hh) * vec3(1.25, .7, .3) * (.55 + .45 * fract(vMapUv.y));"} }`);
+    };
+    m.customProgramCacheKey = () => "w" + kind; return m;
+  }
+  facades.forEach(m => weather(m, "wall")); weather(mHall, "wall"); weather(mShop, "shop"); weather(mRoad, "road"); weather(mWalk, "walk");
 
   // ---------- geometry buckets (merged at the end) ----------
   const buckets = new Map();
@@ -316,19 +341,25 @@ export async function start(root, api) {
       building(along ? c : nx * off, along ? nz * off : c, face, w - .05, 12, 3 + Math.floor(rnd() * 5)); t += w; }
   }
   {
-    const hills = new THREE.CylinderGeometry(420, 470, 1, 64, 1, true), p = hills.attributes.position;
-    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setY(i, 18 + fbm(Math.atan2(p.getX(i), p.getZ(i)) * 3 + 10, 1.7, 4) * 70); else p.setY(i, -2);
+    // גבעות עם טרסות אבן, עצי זית ובתים רחוקים
+    const hc = document.createElement("canvas"); hc.width = 2048; hc.height = 512; const hx = hc.getContext("2d"); hx.fillStyle = "#a89b78"; hx.fillRect(0, 0, 2048, 512);
+    for (let y = 0; y < 512; y += 14) { hx.strokeStyle = "rgba(225,212,184,.5)"; hx.lineWidth = 2; hx.beginPath(); for (let x = 0; x <= 2048; x += 16) hx.lineTo(x, y + fbm(x / 128, y / 60, 3) * 26); hx.stroke(); }
+    for (let k = 0; k < 5200; k++) { const X = rnd() * 2048, Y = rnd() * 512; if (fbm(X / 128, Y / 60, 3) < .42) continue; hx.fillStyle = `rgb(${50 + rnd() * 30},${62 + rnd() * 30},${34 + rnd() * 16})`; hx.beginPath(); hx.ellipse(X, Y, 2 + rnd() * 4, 2 + rnd() * 3, 0, 0, 7); hx.fill(); }
+    for (let k = 0; k < 420; k++) { const X = rnd() * 2048, Y = 60 + rnd() * 420, v = 205 + rnd() * 40 | 0, w = 5 + rnd() * 9; hx.fillStyle = `rgb(${v},${v - 14},${v - 40})`; hx.fillRect(X, Y, w, 5 + rnd() * 8); hx.fillStyle = "rgba(40,36,34,.7)"; hx.fillRect(X + 2, Y + 2, 1.5, 2); }
+    const hillT = mkTex(hc, true); hillT.repeat.set(3, 1);
+    const hills = new THREE.CylinderGeometry(560, 420, 1, 220, 10, true), p = hills.attributes.position;
+    for (let i = 0; i < p.count; i++) { const t = p.getY(i) + .5, a = Math.atan2(p.getX(i), p.getZ(i)); p.setY(i, -2 + Math.pow(t, 1.2) * (20 + fbm(Math.sin(a) * 3 + 10, Math.cos(a) * 3 + 10, 4) * 90) + (fbm(a * 14 + 50, t * 6, 4) - .5) * 12 * t); }
     hills.computeVertexNormals();
-    const hm = new THREE.Mesh(hills, new THREE.MeshStandardMaterial({ color: "#b89a74", roughness: 1, side: THREE.BackSide, flatShading: true })); S.add(hm);
+    const hm = new THREE.Mesh(hills, weather(new THREE.MeshStandardMaterial({ color: "#8f8560", map: hillT, roughness: 1, side: THREE.BackSide }), "walk")); S.add(hm);
   }
   prog(.6);
 
   // ---------- palms + lamps ----------
-  const leaf = new THREE.PlaneGeometry(2, 4, 1, 4); { const p = leaf.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) + 2; p.setZ(i, -(y * y) * .09); } leaf.translate(0, 2, 0); leaf.computeVertexNormals(); }
+  const leaf = new THREE.PlaneGeometry(1.5, 4.6, 2, 9); { const p = leaf.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) + 2.3; p.setZ(i, -(y * y * y) * .03 - y * .05 - Math.abs(p.getX(i)) * .32); } leaf.translate(0, 2.3, 0); leaf.computeVertexNormals(); }
   function palm(x, z) {
     const hh = 7 + rnd() * 3;
     put(mTrunk, new THREE.CylinderGeometry(.2, .32, hh, 7), x, hh / 2 + .18, z, 0, (rnd() - .5) * .12);
-    for (let k = 0; k < 12; k++) { const g = leaf.clone(); g.rotateX(1.15 + rnd() * .45); g.rotateY(k / 12 * Math.PI * 2); put(mLeaf, g, x, hh + .1, z); }
+    for (let k = 0; k < 30; k++) { const g = leaf.clone(); g.rotateX([.55, 1.05, 1.5][k % 3] + rnd() * .35); g.rotateY(k / 30 * Math.PI * 2 + rnd() * .2); put(mLeaf, g, x, hh + .1, z); }
   }
   for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) {
     const cx = roadAt(i) + CELL / 2, cz = roadAt(j) + CELL / 2;
@@ -398,19 +429,7 @@ export async function start(root, api) {
   const [hi, lo] = await Promise.all([loader.loadAsync(base + "assets/city3d/car.glb"), loader.loadAsync(base + "assets/city3d/car-lo.glb")]);
   if (!alive) return { stop() {} };
   prog(.85);
-  function prepCar(src, paint, shadow) {
-    const g = new THREE.Group(), c = src.scene.clone(true);
-    c.traverse(o => { if (!o.isMesh) return; o.castShadow = shadow; o.receiveShadow = false;
-      const n = o.material.name || "";
-      if (/Paint|Panel/.test(n)) { o.material = new THREE.MeshPhysicalMaterial({ color: paint, metalness: .6, roughness: .32, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.3 }); }
-      else if (/Glass|Signal|Head|Brake light|Brakelight/.test(n)) { o.material = o.material.clone(); if (/Glass/.test(n)) { o.material.color.set("#0e1318"); o.material.transparent = false; o.material.metalness = .9; o.material.roughness = .05; } }
-    });
-    const bb = new THREE.Box3().setFromObject(c), sz = bb.getSize(new THREE.Vector3()), sc = 4.6 / Math.max(sz.x, sz.z);
-    c.scale.setScalar(sc); if (sz.x > sz.z) c.rotation.y = Math.PI / 2;
-    const b2 = new THREE.Box3().setFromObject(c); c.position.y -= b2.min.y; g.add(c);
-    const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.4).rotateX(-Math.PI / 2), mBlob); blob.position.y = .03; blob.renderOrder = 1; g.add(blob);
-    S.add(g); return g;
-  }
+  function prepCar(src, paint, shadow) { const g = dressCar(src.scene.clone(true), paint, shadow, mBlob); S.add(g); return g; }
   const hero = prepCar(hi, "#0b1f4a", true);
   const PAINTS = ["#c9c9c9", "#7a1010", "#f2f2f2", "#1a1a1a", "#d8b13a", "#2c4a7a", "#ebebeb", "#4a5a3a"];
   const parked = [];
@@ -429,7 +448,7 @@ export async function start(root, api) {
   let target = 0, asked = 0, coins = 0, shake = 0;
   const nextTarget = () => { let n; do n = Math.floor(Math.random() * hallSpots.length); while (n === target && hallSpots.length > 1); target = n; };
   target = 1;
-  if (/c3debug/.test(location.search)) window.__c3 = { car, hallSpots, get target() { return target; }, info: () => (r.render(S, cam), { calls: r.info.render.calls, tris: r.info.render.triangles, geos: r.info.memory.geometries, tex: r.info.memory.textures }) };
+  if (/c3debug/.test(location.search)) window.__c3 = { get quality() { return quality; }, r, tick, cam, input, snap() { cam.position.set(car.x - Math.sin(car.yaw) * 9.5, 3.7, car.z - Math.cos(car.yaw) * 9.5); }, car, hallSpots, get target() { return target; }, info: () => (r.render(S, cam), { calls: r.info.render.calls, tris: r.info.render.triangles, geos: r.info.memory.geometries, tex: r.info.memory.textures }) };
 
   // ---------- controls ----------
   const keyMap = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ArrowUp: "u", KeyW: "u", ArrowDown: "d", KeyS: "d" };
@@ -493,6 +512,9 @@ export async function start(root, api) {
     if (!alive) return;
     raf = requestAnimationFrame(frame);
     const dt = Math.min(.05, (now - last) / 1000); last = now;
+    tick(dt, now);
+  }
+  function tick(dt, now) {
     if (!paused) {
       const k = input.keys, steer = Math.max(-1, Math.min(1, input.steer + (k.l ? 1 : 0) - (k.r ? 1 : 0)));
       const gas = input.gas || k.u ? 1 : 0, brake = input.brake || k.d ? 1 : 0;
@@ -518,7 +540,8 @@ export async function start(root, api) {
     const f = 56 + Math.min(12, Math.abs(car.v) * .35); if (Math.abs(cam.fov - f) > .1) { cam.fov += (f - cam.fov) * a; cam.updateProjectionMatrix(); }
     sun.target.position.set(car.x, 0, car.z); sun.position.copy(sun.target.position).addScaledVector(sunDir, 140);
     const T = hallSpots[target]; beam.position.set(T.x, 45, T.z); ring.position.set(T.x, .25, T.z); ring.rotation.z += dt;
-    if (comp) comp.render(); else r.render(S, cam);
+    sky.position.copy(cam.position); uTime.value = now / 1000;
+    if (pipe) pipe.render(dt, { mb: .6 }); else { r.setRenderTarget(null); r.render(S, cam); }
     // HUD
     hudT += dt;
     if (hudT > .12) { hudT = 0;
@@ -531,21 +554,21 @@ export async function start(root, api) {
     }
     // יורדים רמה אוטומטית אם הטלפון מתקשה
     fpsT += dt; fpsN++;
-    if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (fps < 32 && quality > 0 && !window.__c3) { quality--; makeComp();
-      if (quality === 0) { r.shadowMap.enabled = false; hero.traverse(o => { o.castShadow = false; }); S.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
-      r.setPixelRatio(dpr()); resize(); } }
+    if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (fps < 32 && quality > 0 && !paused && !window.__c3) { quality--;
+      if (quality === 0) { r.shadowMap.enabled = false; S.getObjectByName("dome").visible = true; hero.traverse(o => { o.castShadow = false; }); S.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+      resize(); } }
   }
-  makeComp(); resize();
+  resize();
   prog(1);
   $("c3load").remove(); $("c3hud").hidden = false;
   cam.position.set(car.x, 4, car.z + 10);
-  raf = requestAnimationFrame(t => { last = t; frame(t); });
+  if (!window.__c3) raf = requestAnimationFrame(t => { last = t; frame(t); }); else tick(1 / 60, 1000);
   const vis = () => { if (document.hidden) paused = true; else if ($("c3q").hidden) { paused = false; last = performance.now(); } };
   on(document, "visibilitychange", vis);
 
   return {
     stop() {
-      alive = false; if (comp) comp.dispose(); cancelAnimationFrame(raf); cleanups.forEach(f => f());
+      alive = false; if (pipe) pipe.dispose(); [tNzL, tShape, tDetail].forEach(t => t && t.dispose()); if (S.environment) S.environment.dispose(); cancelAnimationFrame(raf); cleanups.forEach(f => f());
       S.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } });
       r.dispose(); r.forceContextLoss && r.forceContextLoss();
     },

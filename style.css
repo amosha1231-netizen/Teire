@@ -1339,6 +1339,8 @@ body.c3-on .bottom-nav, body.c3-on .tabs { display: none; }
 .c3-x { pointer-events: auto; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0,0,0,.45); color: #fff; font-size: 1.2rem; }
 .c3-coins { font-weight: 900; font-size: 1.35rem; color: #9ef0a0; text-shadow: 0 0 2px #000, 0 2px 4px #000; }
 .c3-gps { position: absolute; left: 10px; right: 10px; bottom: calc(196px + env(safe-area-inset-bottom)); text-align: center; font-weight: 700; font-size: 1.05rem; text-shadow: 0 0 3px #000, 0 2px 6px #000; pointer-events: none; display: flex; justify-content: center; align-items: center; gap: 8px; }
+.c3-gps { top: calc(70px + env(safe-area-inset-top)); bottom: auto; } /* למעלה, כדי לא להסתיר את המכונית */
+@media (min-width: 700px) { .c3-gps { top: calc(18px + env(safe-area-inset-top)); } }
 .c3-gps b { color: #ffd400; }
 .c3-arrow { display: inline-block; color: #ffd400; font-size: 1.3rem; }
 .c3-map { position: absolute; left: 12px; bottom: calc(110px + env(safe-area-inset-bottom)); width: 120px; height: 85px; border-radius: 6px; border: 2px solid rgba(0,0,0,.6); pointer-events: none; }
