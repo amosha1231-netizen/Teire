@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 
 const OUT = "www";
 const FILES = ["index.html", "privacy.html", "style.css", "manifest.json", "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
-const DIRS = ["js", "content", "audio", "vendor"];
+const DIRS = ["js", "content", "audio", "vendor", "assets/city3d", "assets/places"];
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
