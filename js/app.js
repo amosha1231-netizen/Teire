@@ -5,6 +5,14 @@
   const Parasha = window.TEIRE_PARASHA, Parashot = window.TEIRE_PARASHOT;
   const Sages = window.TeireSages, City = window.TeireCity, Rides = window.TeireRides, Food = window.TeireFood;
   const app = document.getElementById("app");
+  // תמונת פתיחה לכל מקום ומשחק: צולמה מתוך העולם התלת-ממדי (assets/places)
+  const HERO = {
+    "gan-eden": "eden", teiva: "yafo", ohel: "ohel", mitzrayim: "shechem", sinai: "sinai", midbar: "shilo", "beit-midrash": "study", "beit-knesset": "tzfat", mishna: "bnei-brak", gemara: "pumbedita", mikdash: "jerusalem", david: "david",
+    "verse-hall": "parasha", "aramaic-hall": "kollel", "rebbe-hall": "brooklyn", "tanya-hall": "brooklyn", vilna: "vilna", prague: "prague", baghdad: "baghdad", morocco: "morocco", fustat: "fustat", volozhin: "volozhin", radin: "volozhin", mezhibozh: "volozhin", breslov: "volozhin",
+    jerusalem: "study", hebron: "hebron", tzfat: "tzfat", meron: "david", yavne: "bnei-brak", "bnei-brak": "bnei-brak", tzipori: "bnei-brak", sura: "pumbedita", nehardea: "pumbedita", pumbedita: "pumbedita", mechoza: "pumbedita", shechem: "shechem", shilo: "shilo", yafo: "yafo",
+    race: "race", swipe: "swipe", piano: "piano", kdima: "kdima", debate: "debate", learn: "library", duel: "duel", journey: "jerusalem", olama: "olama", souls: "souls", leaders: "duel", me: "shop",
+  };
+  const heroAttr = (id, color) => { const k = HERO[id] || (/^kollel/.test(id) ? "kollel" : isParashaPlace(id) ? "parasha" : null); return `class="place-hero${k ? " has-img" : ""}" style="--c:${color}${k ? `;--hero:url(assets/places/${k}.webp)` : ""}"`; };
   const placeById = id => PLACES.find(p => p.id === id);
 
   // ---------- מצב השחקן (נשמר בדפדפן) ----------
@@ -415,6 +423,14 @@
     });
   }
 
+  // הדמות על הבמה בתלת מימד. עד שהמנוע נטען (או בלי תלת מימד) נשאר הציור הרגיל
+  let world3 = null;
+  function stage3D(look) {
+    if (!use3D()) return;
+    const put = m => { const box = app.querySelector(".avatar-stage"); if (box) try { m.portrait(box, look); } catch (e) { console.error(e); } };
+    if (world3) put(world3); else import("./world3d/main.js").then(m => { world3 = m; put(m); }).catch(() => {});
+  }
+
   // ---------- היכרות: יצירת דמות ----------
   // שחקן חדש: הכול במסך אחד. מראה, שם, סוג טלפון ובחירת משחק ראשון (קל, בינוני או קשה).
   // המרוץ הבינוני מסומן מראש כמומלץ. אחרי "יוצאים לדרך" נכנסים ישר למשחק שבחרו.
@@ -450,6 +466,7 @@
           <button class="btn gold big-btn" id="go">${isNew ? "יוצאים לדרך!" : "שמירה"}</button>
           ${isNew && hasProfiles() ? `<div><a class="link-btn" href="#/players" id="to-players">חזרה לבחירת שחקן</a></div>` : ""}
         </div>`;
+      stage3D(look);
       const tp = document.getElementById("to-players");
       if (tp) tp.onclick = () => { creatingNew = false; };
       const nameEl = document.getElementById("pname");
@@ -539,6 +556,7 @@
           <button class="btn big-btn" id="go" ${sel ? "" : "disabled"}>${start ? "ממשיכים ➜" : "שמירה"}</button>
           ${start ? `<div><button class="link-btn" id="skip">אחר כך</button></div>` : ""}
         </div>`;
+      stage3D(player.look);
       app.querySelectorAll("[data-dev]").forEach(b => b.onclick = () => { sel = b.dataset.dev; const t = document.getElementById("tester"); if (t) tester = t.checked; draw(); });
       const t = document.getElementById("tester");
       if (t) t.onchange = () => { tester = t.checked; };
@@ -567,7 +585,7 @@
     // תחנות לפני המשחק שבחרו בהתחלה לא נחשבות "עברתם", אבל פתוחות למי שרוצה לנסות
     const state = i => i < (J.start || 0) ? "open" : J.done || i < J.step ? "done" : i === J.step ? "now" : "next";
     app.innerHTML = `
-      <div class="place-hero journey-hero" style="--c:#2b4c8c">
+      <div ${heroAttr("journey", "#2b4c8c")}>
         <div class="place-icon">🧭</div>
         <h1>מסע הפתיחה</h1>
         <p>שלוש תחנות, מהקל אל הקשה. בסוף מחכה לכם תיבת אוצר!</p>
@@ -1832,7 +1850,7 @@
     const prevLevel = l => { for (let k = l - 1; k >= 1; k--) if (pools[k].length) return k; return 0; };
     const st = player.stars[placeId] || 0;
     app.innerHTML = `
-      <div class="place-hero" style="--c:${place.color}">
+      <div ${heroAttr(place.id, place.color)}>
         <div class="place-icon">${place.icon}</div>
         <h1>${place.name}</h1>
         <p>${place.desc}</p>
@@ -1917,7 +1935,7 @@
     const soul = player.activeSoul && Sages.byId(player.activeSoul);
     const mine = soul && machlokot.some(m => soul.id in m.opinions);
     app.innerHTML = `
-      <div class="place-hero" style="--c:${b.color}">
+      <div ${heroAttr(bid, b.color)}>
         <div class="place-icon">${b.icon}</div>
         <h1>${b.name}</h1>
         <p>${b.desc}</p>
@@ -1993,7 +2011,7 @@
     const me = { id: player.id + "-" + tab, name: player.name, look: player.look, soul: soul ? soul.name : "" };
 
     app.innerHTML = `
-      <div class="place-hero" style="--c:${L.color}">
+      <div ${heroAttr("duel", L.color)}>
         <div class="place-icon">⚔️</div>
         <h1>זירת הדו-קרב ב${L.name}</h1>
       </div>
@@ -2271,7 +2289,7 @@
     setTab("map");
     const best = (player.best || {})[key] || 0;
     app.innerHTML = `
-      <div class="place-hero" style="--c:${key === "race" ? "#dc2626" : key === "piano" ? "#7c3aed" : key === "kdima" ? "#ea580c" : "#db2777"}">
+      <div ${heroAttr(key, key === "race" ? "#dc2626" : key === "piano" ? "#7c3aed" : key === "kdima" ? "#ea580c" : "#db2777")}>
         <div class="place-icon">${icon}</div><h1>${title}</h1>
         <p>השיא שלכם: ${best}</p>
       </div>
@@ -2776,7 +2794,7 @@
     const d = X.DEBATES.find(x => x.id === id);
     if (!d) {
       app.innerHTML = `
-        <div class="place-hero" style="--c:#111827"><div class="place-icon">🎭</div><h1>היכל הפלפולים</h1><p>שני חכמים, סוגיא אחת. מי צודק?</p></div>
+        <div ${heroAttr("debate", "#111827")}><div class="place-icon">🎭</div><h1>היכל הפלפולים</h1><p>שני חכמים, סוגיא אחת. מי צודק?</p></div>
         ${X.DEBATES.map(x => `<a class="card debate-pick" href="#/debate/${x.id}">
           <span class="dp-faces">${x.pair.map(w => Sages.sageSVG(X.SPEAKERS[w], 40)).join("")}</span>
           <span><b>${x.title}</b><br><span class="small muted">${x.pair.map(w => X.SPEAKERS[w].name).join(" נגד ")}<br>📖 ${esc(x.source)}</span></span>
@@ -2861,7 +2879,7 @@
     const L = X.LIBRARY, kind = L[arg] ? arg : "mishna", K = L[kind];
     const st = Object.assign({ book: 0, n: 1, amud: "a" }, (player.learn || {})[kind]);
     app.innerHTML = `
-      <div class="place-hero" style="--c:#7c2d12"><div class="place-icon">📚</div><h1>ספריית הלימוד</h1><p>לומדים משנה, גמרא ושולחן ערוך</p></div>
+      <div ${heroAttr("learn", "#7c2d12")}><div class="place-icon">📚</div><h1>ספריית הלימוד</h1><p>לומדים משנה, גמרא ושולחן ערוך</p></div>
       <div class="tabs">${Object.entries(L).map(([k, v]) => `<a class="tab ${k === kind ? "on" : ""}" href="#/learn/${k}">${v.name}</a>`).join("")}</div>
       <div class="card learn-pick">
         <select id="lbook">${K.books.map((b, i) => `<option value="${i}" ${i === st.book ? "selected" : ""}>${b.he}</option>`).join("")}</select>
@@ -3047,6 +3065,7 @@
       <p class="small muted center">🎵 צלילי הכלים במוזיקה: FluidR3 GM מאת Frank Wen, ברישיון <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></p>
       <p class="small muted center"><a href="privacy.html">מדיניות פרטיות</a>${db.gems ? ` · <a href="#" id="delacc">מחיקת החשבון שלי בשרת</a>` : ""}</p>`;
 
+    stage3D(player.look);
     app.querySelectorAll(".item").forEach(b => b.onclick = async () => {
       const slot = b.dataset.slot, it = ITEMS[slot].find(x => x.id === b.dataset.id);
       const wasOwned = owns(slot, it);

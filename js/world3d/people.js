@@ -169,9 +169,18 @@ export function makePerson(look = {}, opts = {}) {
     colorize(parts.skin, skin), colorize(parts.hair, L.hair), colorize(parts.peot, L.hair),
   ];
   for (const s of [-1, 1]) {
-    list.push(rigid(at(sph(.0125), s * .031, 1.446, .0815), "head", "#f7f5f0"), rigid(at(sph(.0068, 10, 8), s * .0305, 1.446, .0885), "head", "#2a1a10"));
-    list.push(rigid(at(new THREE.CapsuleGeometry(.0032, .022, 3, 6), s * .032, 1.468, .0885, 0, 0, Math.PI / 2 + s * -.12), "head", L.hair));
+    // עין: לובן, קשתית, אישון, ניצוץ ועפעף. הגבה מורמת קצת בצד החיצוני, כדי שהמבט יהיה ידידותי
+    list.push(rigid(at(sph(.0148, 16, 12), s * .031, 1.446, .0795), "head", "#f7f5f0"), rigid(at(sph(.0086, 14, 10), s * .0302, 1.446, .0868), "head", "#5a3a20"), rigid(at(sph(.0052, 10, 8), s * .03, 1.446, .0912), "head", "#120c08"), rigid(at(sph(.0017, 6, 5), s * .03 + .0028, 1.4492, .0958), "head", "#ffffff"));
+    list.push(rigid(at(new THREE.SphereGeometry(.0162, 16, 8, 0, Math.PI * 2, 0, .98), s * .031, 1.446, .0795, .1), "head", skin));
+    list.push(rigid(at(new THREE.CapsuleGeometry(.0033, .024, 4, 8), s * .0335, 1.4765, .0885, 0, 0, Math.PI / 2 + s * .1), "head", L.hair));
   }
+  // חיוך קטן שמונח על פני השטח של הפנים
+  if (!parts.smile) {
+    const g = new THREE.TorusGeometry(.036, .0029, 6, 22, 1.24).rotateZ(-Math.PI / 2 - .62), p = g.attributes.position, q = parts.skin.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i) + 1.4225; let z = -1; for (let k = 0; k < q.count; k++) if (abs(q.getX(k) - x) < .0085 && abs(q.getY(k) - y) < .0085) z = max(z, q.getZ(k)); p.setXYZ(i, x, y, z + p.getZ(i) * .6 - .0004); }
+    g.computeVertexNormals(); parts.smile = g;
+  }
+  list.push(rigid(parts.smile.clone(), "head", new THREE.Color(L.skin).multiply(new THREE.Color("#b4584a"))));
   if (opts.beard) {
     part("beard", both((x, y, z) => smax(smin(ell(x, y, z, [0, 1.372, .045], [.066, .05, .052]), ell(x, y, z, [0, 1.325, .062], [.042, .06, .03]), .03) - .003 * sin(x * 160) * sin(y * 90), y - 1.402 - abs(x) * .35, .008)), [-.1, 1.25, -.02], [.1, 1.45, .13], .0105, ["head"]);
     list.push(colorize(parts.beard, opts.beard));
@@ -204,7 +213,7 @@ export function makePerson(look = {}, opts = {}) {
   if (L.extra === "backpack") {
     part("bag", (x, y, z) => smin(hypot(max(abs(x) - .085, 0), max(abs(y - 1.06) - .12, 0), max(abs(z + .155) - .03, 0)) - .032, hypot(max(abs(x) - .06, 0), max(abs(y - .99) - .045, 0), max(abs(z + .205) - .01, 0)) - .02, .02), [-.14, .86, -.25], [.14, 1.24, -.07], .013, ["chest"]);
     list.push(colorize(parts.bag, "#7a4a26"));
-    for (const s of [-1, 1]) list.push(rigid(at(new THREE.TorusGeometry(.105, .011, 6, 16, Math.PI * 1.05).scale(1, 1.05, 1), s * .085, 1.115, -.03, 0, s * -Math.PI / 2 + Math.PI, 0), "chest", "#4f2f17"));
+    for (const s of [-1, 1]) list.push(rigid(at(new THREE.TorusGeometry(.105, .011, 6, 16, Math.PI * 1.05).scale(1.2, 1.08, 1), s * .085, 1.115, -.022, 0, s * -Math.PI / 2 + Math.PI, 0), "chest", "#4f2f17"));
   }
   if (L.extra === "book") { list.push(rigid(at(new THREE.BoxGeometry(.035, .19, .14), -.262, .69, .045, .15), "handR", "#1e3a5f")); list.push(rigid(at(new THREE.BoxGeometry(.025, .18, .142), -.262, .692, .05, .15), "handR", "#efe6cf")); }
   if (L.extra === "medal") { list.push(rigid(at(new THREE.CylinderGeometry(.027, .027, .008, 20), 0, 1.05, .102, Math.PI / 2 - .1), "chest", "#e8b32f")); for (const s of [-1, 1]) list.push(rigid(at(new THREE.BoxGeometry(.012, .17, .004), s * .028, 1.143, .092, -.12, 0, s * .32), "chest", "#1f56b8")); }

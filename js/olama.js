@@ -98,7 +98,7 @@
   // ---------- כניסה להיכל ----------
   function viewHall() {
     app().innerHTML = `
-      <div class="place-hero olama-hero">
+      <div class="place-hero has-img olama-hero" style="--hero:url(assets/places/olama.webp)">
         <div class="place-icon">🌐</div>
         <h1>היכל עלמא</h1>
         <p>משחקים חיים לכל החדר. חי, איפה שאתם!</p>
@@ -478,7 +478,7 @@
 
     function askName() {
       app().innerHTML = `
-        <div class="place-hero olama-hero"><div class="place-icon">🌐</div><h1>היכל עלמא</h1><p>חדר ${esc(code)}</p></div>
+        <div class="place-hero has-img olama-hero" style="--hero:url(assets/places/olama.webp)"><div class="place-icon">🌐</div><h1>היכל עלמא</h1><p>חדר ${esc(code)}</p></div>
         <div class="card center">
           <h3>איך קוראים לך?</h3>
           <form id="namef" class="olama-join">

@@ -429,9 +429,27 @@ export async function open(o) {
     [sh.left, sh.right, sh.top, sh.bottom, sh.near, sh.far] = keep; sh.updateProjectionMatrix(); [S.fog.near, S.fog.far] = f; dyn.visible = W.skyM.visible = true; if (W.grass) W.grass.im.visible = quality > 0; world(0); setup(); draw(); return W.aerial = c;
   }
   Object.assign(api, { goTo, aerial, teleport, setTarget, reloadFoods: loadFoods, pos: pxPos, pause(v) { root.classList.toggle("w3-paused", v); last = performance.now(); if (v) for (const k in keys) keys[k] = 0; }, ready: true });
-  if (DEBUG) window.__w3 = { P, V, W, api, setRide, async force(id) { if (ride) dyn.remove(ride.group); ride = null; o.rideId = id; await setRide(true); }, marks, keys, stick, npcs, run(sec, dt = .033) { for (let t = 0; t < sec; t += dt) { step(dt); camera(dt); world(dt); } hudTick(); draw(); }, snap() { camSnap = true; camera(.016); world(.016); hudTick(); draw(); }, info: () => ({ calls: r.info.render.calls, tris: r.info.render.triangles, tex: r.info.memory.textures, geo: r.info.memory.geometries, q: quality }), start() { last = performance.now(); raf = requestAnimationFrame(frame); } };
+  if (DEBUG) window.__w3 = { P, V, W, api, cam, dyn, draw, world, setRide, async force(id) { if (ride) dyn.remove(ride.group); ride = null; o.rideId = id; await setRide(true); }, marks, keys, stick, npcs, run(sec, dt = .033) { for (let t = 0; t < sec; t += dt) { step(dt); camera(dt); world(dt); } hudTick(); draw(); }, snap() { camSnap = true; camera(.016); world(.016); hudTick(); draw(); }, info: () => ({ calls: r.info.render.calls, tris: r.info.render.triangles, tex: r.info.memory.textures, geo: r.info.memory.geometries, q: quality }), start() { last = performance.now(); raf = requestAnimationFrame(frame); } };
   if (o.onReady) o.onReady(api);
   return api;
+}
+// ---------- הדמות על במה: מסך הדמות והחנות. גוררים כדי לסובב ----------
+let stage = null;
+export function portrait(box, look) {
+  const { r, env } = renderer();
+  if (!stage) {
+    const S = new THREE.Scene(), c = document.createElement("canvas"), M = materials(quality); S.environment = env;
+    const b = document.createElement("canvas"); b.width = 4; b.height = 128; const x = b.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, "#16233b"); g.addColorStop(.62, "#5d6f8c"); g.addColorStop(.78, "#d9b98a"); g.addColorStop(1, "#8a7358"); x.fillStyle = g; x.fillRect(0, 0, 4, 128); S.background = tex(b, true, false);
+    const sun = new THREE.DirectionalLight("#ffeccf", 3.4); sun.position.set(-1.8, 3, 4.2); sun.castShadow = quality > 0; Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2.4, bottom: -1, near: .5, far: 12 }); sun.shadow.normalBias = .03; sun.shadow.mapSize.setScalar(1024); S.add(sun);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, .22, 48), M.stone); base.position.y = -.11; base.receiveShadow = true; S.add(base);
+    c.className = "stage-3d"; c.setAttribute("aria-hidden", "true"); stage = { S, c, x: c.getContext("2d"), cam: new THREE.PerspectiveCamera(26, 1, .1, 30), yaw: -.3, me: null, raf: 0, key: "" };
+    let px = null; c.onpointerdown = e => { px = e.clientX; c.setPointerCapture(e.pointerId); }; c.onpointermove = e => { if (px !== null) { stage.yaw += (e.clientX - px) * .012; px = e.clientX; if (!stage.raf) stage.draw(0); } }; c.onpointerup = c.onpointercancel = () => { px = null; };
+    stage.draw = dt => { const w = c.clientWidth, h = c.clientHeight; if (!w || !h) return; const k = min(window.devicePixelRatio || 1, 2), W = round(w * k), H = round(h * k); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } r.shadowMap.enabled = quality > 0; r.setRenderTarget(null); r.setPixelRatio(1); r.setSize(W, H, false); stage.cam.aspect = w / h; stage.cam.position.set(0, 1.2, 4.3); stage.cam.lookAt(0, .83, 0); stage.cam.updateProjectionMatrix(); stage.me.group.rotation.y = stage.yaw; animate(stage.me, dt, 0); r.render(S, stage.cam); stage.x.drawImage(r.domElement, 0, 0); };
+  }
+  const key = JSON.stringify(look); if (key !== stage.key) { if (stage.me) { stage.S.remove(stage.me.group); stage.me.dispose(); } stage.me = makePerson(look, { tzitzit: true }); stage.S.add(stage.me.group); stage.key = key; }
+  box.replaceChildren(stage.c); box.classList.add("is-3d"); stage.draw(0);
+  cancelAnimationFrame(stage.raf); stage.raf = 0; if (quality === 0 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let last = performance.now(); const loop = t => { if (!stage.c.isConnected) { stage.raf = 0; return; } stage.raf = requestAnimationFrame(loop); if (t - last < 30 || document.hidden) return; stage.draw(min(.1, (t - last) / 1000)); last = t; }; stage.raf = requestAnimationFrame(loop);
 }
 // חומרים וצמחים משותפים לכל העולמות ולכן לא נמחקים, רק מה ששייך לעולם הזה
 function drop(W) { const keep = new Set(Object.values(vegetation()).flatMap(k => k.parts.map(p => p[0]))); keep.add(R.sky.geo); W.S.traverse(q => { if (q.geometry && !keep.has(q.geometry) && !q.isSprite) q.geometry.dispose(); if (q.isInstancedMesh) q.dispose(); if (q.isMesh && q.material.map && q.material.vertexColors) { q.material.map.dispose(); q.material.dispose(); } }); W.sun.dispose(); }
