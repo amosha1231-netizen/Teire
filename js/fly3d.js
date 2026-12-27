@@ -22,7 +22,7 @@ const COLORS = ["#ffd400", "#38bdf8", "#f472b6", "#4ade80"];
 const LETTERS = ["א", "ב", "ג", "ד"];
 const RING_R = 8, RING_GAP = 24, GATE_GAP = 1050, FIRST_GATE = 900;
 const ringX = i => -(1.5 - i) * RING_GAP;  // טבעת 0 (תשובה א) הכי ימנית על המסך (ימין = x שלילי)
-const CB = 210, CT = 400;                  // תחתית וראש שכבת העננים
+const CB = 420, CT = 760;                  // תחתית וראש שכבת העננים
 const TIERS = [
   { seg: 96, oct: 5, clouds: 0, mb: 0, bloom: false, dpr: 1 },
   { seg: 128, oct: 7, clouds: 3, steps: 22, mb: 6, bloom: false, dpr: 1.3 },
@@ -30,9 +30,9 @@ const TIERS = [
 ];
 
 // ---------- שמש ושמיים (Preetham) ----------
-const EL = 5.5 * Math.PI / 180;
-const SUN = new THREE.Vector3(.36 * Math.cos(EL), Math.sin(EL), .93 * Math.cos(EL)).normalize(); // שמש נמוכה מלפנים-שמאל: שביל אור על המים
-const TURB = 3, RAY = 2, MIE = .005, MIEG = .8;
+const EL = 4.5 * Math.PI / 180;
+const SUN = new THREE.Vector3(.1 * Math.cos(EL), Math.sin(EL), .995 * Math.cos(EL)).normalize(); // שמש נמוכה מלפנים-שמאל: שביל אור על המים
+const TURB = 2.2, RAY = 1.5, MIE = .005, MIEG = .82;
 const BR = [5.804542996261093E-6, 1.3562911419845635E-5, 3.0265902468824876E-5].map(v => v * RAY);
 const BM = [1.8399918514433978E14, 2.7798023919660528E14, 4.0790479543861094E14].map(v => .434 * (.2 * TURB * 1e-17) * v * MIE);
 const SUNE = 1000 * Math.max(0, 1 - Math.exp(-((1.6110731556870734 - Math.acos(SUN.y)) / 1.5)));
@@ -63,12 +63,12 @@ vec3 atSky(vec3 d) {
 }
 // haze between camera and point: exponential height fog, integrated analytically
 float atFog(vec3 ro, vec3 rd, float t) {
-  const float A = 1. / 4500., B = 1. / 180.;
+  const float A = 1. / 7000., B = 1. / 150.;
   float k = B * rd.y * t;
   float od = A * exp(-B * max(ro.y, 0.)) * (abs(k) > 1e-4 ? (1. - exp(-k)) / (B * rd.y) : t);
   return 1. - exp(-(od + t / 16000.));
 }
-vec3 atHaze(vec3 rd) { return atSky(normalize(vec3(rd.x, max(rd.y, 0.) * .6 + .012, rd.z))); }
+vec3 atHaze(vec3 rd) { vec3 h = atSky(normalize(vec3(rd.x, max(rd.y, 0.) * .6 + .012, rd.z))); return h * min(1., 1.25 / max(max(h.r, h.g), 1e-3)); }
 vec3 atApply(vec3 c, vec3 ro, vec3 p) { vec3 v = p - ro; float t = length(v); vec3 rd = v / max(t, 1e-3); return mix(c, atHaze(rd), atFog(ro, rd, t)); }
 `;
 // האובך נכנס לכל החומרים דרך "fog" של three: במקום ערפל אחיד, פיזור אטמוספרי לפי כיוון וגובה
@@ -182,7 +182,7 @@ function planeTextures(stripe) {
   // x = מסביב לגוף (0.5 = גב המטוס), y = לאורך המטוס
   x.fillStyle = "#a9b0b8"; x.fillRect(0, 0, W, H);
   const g = x.createLinearGradient(0, 0, W, 0);
-  g.addColorStop(0, "#a9b0b8"); g.addColorStop(.22, "#a9b0b8"); g.addColorStop(.27, "#5f6873"); g.addColorStop(.73, "#5f6873"); g.addColorStop(.78, "#a9b0b8"); g.addColorStop(1, "#a9b0b8");
+  g.addColorStop(0, "#c3c8ce"); g.addColorStop(.22, "#c3c8ce"); g.addColorStop(.27, "#8d959e"); g.addColorStop(.73, "#8d959e"); g.addColorStop(.78, "#c3c8ce"); g.addColorStop(1, "#c3c8ce");
   x.fillStyle = g; x.fillRect(0, 0, W, H);
   x.fillStyle = stripe; x.fillRect(W * .245, H * .55, W * .012, H * .4); x.fillRect(W * .743, H * .55, W * .012, H * .4);
   o.fillStyle = "rgb(0,110,0)"; o.fillRect(0, 0, W, H);     // G = חספוס (צבע 0.43), B = מתכתיות (צבע = 0)
@@ -212,7 +212,7 @@ function planeTextures(stripe) {
 function buildPlane(paint, tx) {
   // מטוס קרב דו-מנועי עם שני זנבות אנכיים מוטים, צבע אפור מתכתי שחוק (בלי סמלים של אף צבא או חברה)
   const body = new THREE.MeshStandardMaterial({ map: tx.map, roughnessMap: tx.orm, metalnessMap: tx.orm, bumpMap: tx.bump, bumpScale: 1.2, roughness: 1, metalness: 1, envMapIntensity: 1.3 });
-  const wingM = new THREE.MeshStandardMaterial({ color: "#6a727c", roughnessMap: tx.orm, metalnessMap: tx.orm, bumpMap: tx.bump, bumpScale: 1, roughness: 1, metalness: 1, envMapIntensity: 1.3 });
+  const wingM = new THREE.MeshStandardMaterial({ color: "#9aa2ab", roughnessMap: tx.orm, metalnessMap: tx.orm, bumpMap: tx.bump, bumpScale: 1, roughness: 1, metalness: 1, envMapIntensity: 1.3 });
   const dark = new THREE.MeshStandardMaterial({ color: "#26282c", metalness: .9, roughness: .4 });
   const G = new THREE.Group();
   const prof = [[0, 11.4], [.16, 11], [.38, 10.2], [.56, 9.2], [.7, 7.9], [.8, 6.3], [.84, 4.6], [.8, 3], [.72, 1.6], [.6, .6], [.5, 0]].map(([rr, y]) => new THREE.Vector2(rr, y)).reverse();
@@ -321,7 +321,7 @@ export async function start(root, api) {
   const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
     vertexShader: "varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}",
     fragmentShader: ATMOS + `varying vec3 vP;void main(){vec3 d=normalize(vP);vec3 c=atSky(d);float ct=dot(d,AT_SUN);
-      c+=AT_SUNC*(smoothstep(.99955,.9997,ct)*60.+pow(max(ct,0.),600.)*3.+pow(max(ct,0.),40.)*.25);gl_FragColor=vec4(c,1.);
+      c+=AT_SUNC*(smoothstep(.99955,.9997,ct)*22.+pow(max(ct,0.),600.)*1.5+pow(max(ct,0.),40.)*.12);gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` });
@@ -354,15 +354,15 @@ export async function start(root, api) {
         .replace("#include <color_fragment>", `
           vec3 tn = normalize(vTN); float slope = 1. - tn.y, h = vTW.y;
           float n1 = texture(tNzL, vTW.xz / 2300.).r, n2 = texture(tNzL, vTW.xz / 430. + .37).r, n3 = texture(tNzL, vTW.xz / 90.).r, n4 = texture(tNzL, vTW.xz / 21.).r;
-          vec3 rock = mix(vec3(.13, .115, .1), vec3(.36, .31, .26), n1 * .6 + n3 * .4);
-          rock *= .78 + .3 * smoothstep(-.6, .6, sin(h * .13 + n2 * 5.));                           // rock strata
-          vec3 grass = mix(vec3(.07, .1, .035), vec3(.24, .21, .09), n2 * .7 + n4 * .3);
+          vec3 rock = mix(vec3(.12, .118, .115), vec3(.4, .38, .36), n1 * .5 + n3 * .5);
+          rock *= .82 + .22 * smoothstep(-.6, .6, sin(h * .09 + n2 * 6.));                           // rock strata
+          vec3 grass = mix(vec3(.025, .05, .022), vec3(.07, .1, .04), n2 * .6 + n4 * .4);  // יער מחטני כהה
           vec3 sand = vec3(.55, .47, .35) * (.85 + .25 * n4);
-          float gw = smoothstep(.36, .16, slope + n3 * .14 - .05) * smoothstep(330., 120., h + n1 * 90.);
+          float gw = smoothstep(.5, .25, slope + n3 * .2 - .05) * smoothstep(220., 90., h + n1 * 70.);
           vec3 col = mix(rock, grass, gw);
           float sw = smoothstep(4., 1., h + n3 * 2.5) * smoothstep(.6, .25, slope);
           col = mix(col, sand, sw);
-          float snowL = 290. + n1 * 110. - 90. * (1. - slope);
+          float snowL = 330. + n1 * 110. - 90. * (1. - slope);
           float sn = smoothstep(snowL, snowL + 25., h + n4 * 12.) * smoothstep(.8, .5, slope + n3 * .25);
           col = mix(col, vec3(.88, .9, .96), sn);
           tRough = mix(mix(.88, .95, gw), .38 + .2 * n4, sn); tRough = mix(tRough, .55, sw);
@@ -399,7 +399,7 @@ export async function start(root, api) {
   prog(.14);
 
   // ---------- ים: שישה גלים + רעש קטן בכל פיקסל, השתקפות שמיים לפי פרנל ----------
-  const waterMat = new THREE.MeshStandardMaterial({ color: "#062a36", roughness: .11, metalness: 0, transparent: true, envMapIntensity: 1.1 });
+  const waterMat = new THREE.MeshStandardMaterial({ color: "#021419", roughness: .07, metalness: 0, transparent: true, envMapIntensity: 1.1 });
   waterMat.onBeforeCompile = sh => {
     sh.uniforms.uTime = uTime; sh.uniforms.tNzL = { value: tNzL };
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWW;").replace("#include <project_vertex>", "#include <project_vertex>\nvWW = (modelMatrix * vec4(transformed, 1.)).xyz;");
@@ -424,7 +424,7 @@ export async function start(root, api) {
         vec3 nW = normalize(vec3(-g.x, 1., -g.y));
         normal = normalize((viewMatrix * vec4(nW, 0.)).xyz);
         float fr = pow(1. - max(dot(nW, normalize(cameraPosition - vWW)), 0.), 5.);
-        diffuseColor.a = mix(.55, 1., clamp(fr * 1.4, 0., 1.)); }`);
+        diffuseColor.a = mix(.72, 1., clamp(fr * 1.4, 0., 1.)); }`);
   };
   const water = new THREE.Mesh(new THREE.PlaneGeometry(30000, 30000).rotateX(-Math.PI / 2), waterMat);
   water.frustumCulled = false; water.renderOrder = 2; S.add(water);
@@ -442,10 +442,10 @@ export async function start(root, api) {
   placeBridge(bridgeZ);
   const cabY = ox => DECK_Y + 6 + (168 - DECK_Y - 6) * Math.pow(Math.min(1, Math.abs(ox) / bridgeHalf), 2);
   // רסס מים כשטסים נמוך
-  const SPR = 90, sprPos = new Float32Array(SPR * 3), sprLife = new Float32Array(SPR), sprVel = new Float32Array(SPR * 3);
+  const SPR = 160, sprPos = new Float32Array(SPR * 3), sprLife = new Float32Array(SPR), sprVel = new Float32Array(SPR * 3);
   const sprGeo = new THREE.BufferGeometry(); sprGeo.setAttribute("position", new THREE.BufferAttribute(sprPos, 3));
   const sprTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(255,255,255,.7)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-  const spray = new THREE.Points(sprGeo, new THREE.PointsMaterial({ size: 3.2, map: sprTex, transparent: true, depthWrite: false, color: new THREE.Color(1.3, 1.2, 1.1), opacity: .5, fog: true }));
+  const spray = new THREE.Points(sprGeo, new THREE.PointsMaterial({ size: 4, map: sprTex, transparent: true, depthWrite: false, color: new THREE.Color(.9, .85, .8), opacity: .4, fog: true }));
   spray.frustumCulled = false; S.add(spray); for (let k = 0; k < SPR; k++) sprPos[k * 3 + 1] = -99; let sprK = 0;
   // שובלים לבנים מקצות הכנפיים
   const TR = 36, trails = P.tips.map(() => {
@@ -570,7 +570,7 @@ void main() {
   float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
   float ct = dot(rd, AT_SUN);
   float ph = mix(hg(ct, .65), hg(ct, -.2), .35) * 6.;
-  vec3 sunC = AT_SUNC * 7., amb = atSky(vec3(0., 1., 0.)) * 1.1 + atSky(normalize(vec3(AT_SUN.x, .05, AT_SUN.z))) * .25;
+  vec3 sunC = AT_SUNC * 9., amb = atSky(vec3(0., 1., 0.)) * 1.1 + atSky(normalize(vec3(AT_SUN.x, .05, AT_SUN.z))) * .25;
   vec3 haze = atHaze(rd);
   vec3 L = vec3(0.); float T = 1.;
   // small steps near the camera, growing with distance
@@ -618,10 +618,11 @@ void main() {
       acc += texture(tCloud, uv2) * w; ws += w;
     }
     vec4 cl = acc / ws; c = c * cl.a + cl.rgb; }
+  c = min(c, vec3(5.));   // no single-pixel fireflies for the bloom
   gl_FragColor = vec4(c, 1.);
 }` });
     const finMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
-      uniforms: { ...camU, tHDR: { value: rtHDR.texture }, tDepth: { value: rtScene.depthTexture }, uPrevVP: { value: prevVP }, uMB: { value: 0 }, uExpo: { value: .7 }, uTime, uBoost: { value: 0 } },
+      uniforms: { ...camU, tHDR: { value: rtHDR.texture }, tDepth: { value: rtScene.depthTexture }, uPrevVP: { value: prevVP }, uMB: { value: 0 }, uExpo: { value: .6 }, uTime, uBoost: { value: 0 } },
       vertexShader: QUAD_VS,
       fragmentShader: `#include <packing>
 uniform sampler2D tHDR, tDepth; uniform mat4 uProjInv, uCamW, uPrevVP; uniform vec3 uCam; uniform float uNear, uFar, uMB, uExpo, uTime, uBoost; varying vec2 vUv;
@@ -656,7 +657,7 @@ void main() {
   gl_FragColor = vec4(clamp(c, 0., 1.), 1.);
 }` });
     let bloom = null;
-    if (T.bloom) bloom = new UnrealBloomPass(new THREE.Vector2(w, h), .55, .6, 1.8);
+    if (T.bloom) bloom = new UnrealBloomPass(new THREE.Vector2(w, h), .4, .5, 3.2);
     pipe = { rtScene, rtCloud, rtHDR, rtCD, cloudMat, compMat, finMat, bloom, rts: [rtScene, rtCloud, rtHDR, rtCD], mats: [cloudMat, compMat, finMat, cdMat], qCD: new FullScreenQuad(cdMat),
       qCloud: new FullScreenQuad(cloudMat), qComp: new FullScreenQuad(compMat), qFin: new FullScreenQuad(finMat) };
   }
@@ -765,7 +766,7 @@ void main() {
       pl.vy += (Math.max(-1, Math.min(1, jy)) * 24 - pl.vy) * Math.min(1, dt * 3);
       pl.s += pl.v * dt; pl.ox += pl.vx * dt; pl.y += pl.vy * dt;
       const W = chanW(pl.s) - 14; if (Math.abs(pl.ox) > W) { pl.ox = Math.sign(pl.ox) * W; pl.vx *= .3; }
-      pl.y = Math.max(9, Math.min(360, pl.y));
+      pl.y = Math.max(9, Math.min(560, pl.y));
       // לא נותנים להתנגש בהר: מושכים למעלה ומזהירים
       const gh = Math.max(0, terrH(pathX(pl.s) + pl.ox, pl.s + 30, 6));
       if (pl.y < gh + 14) { pl.y += (gh + 14 - pl.y) * Math.min(1, dt * 4); pl.vy = Math.max(pl.vy, 8); warn = 1.2; }
@@ -830,10 +831,10 @@ void main() {
     // רסס: כשטסים נמוך מעל המים
     if (quality > 0) {
       spray.visible = true;
-      if (!paused && pl.y < 30) for (let n = 0; n < 3; n++) { const k = sprK++ % SPR; sprLife[k] = 1;
+      if (!paused && pl.y < 34) for (let n = 0; n < 5; n++) { const k = sprK++ % SPR; sprLife[k] = 1;
         sprPos.set([plane.position.x + (Math.random() - .5) * 4, .5, plane.position.z - 6 - Math.random() * 3], k * 3);
-        sprVel.set([(Math.random() - .5) * 6, 3 + Math.random() * 5 * (1 - pl.y / 30), -pl.v * .15], k * 3); }
-      for (let k = 0; k < SPR; k++) if (sprLife[k] > 0) { sprLife[k] -= dt * .9; for (let c = 0; c < 3; c++) sprPos[k * 3 + c] += sprVel[k * 3 + c] * dt; if (sprLife[k] <= 0) sprPos[k * 3 + 1] = -99; }
+        sprVel.set([(Math.random() - .5) * 9, 4 + Math.random() * 9 * (1 - pl.y / 34), pl.v * .55], k * 3); }
+      for (let k = 0; k < SPR; k++) if (sprLife[k] > 0) { sprLife[k] -= dt * 1.4; for (let c = 0; c < 3; c++) sprPos[k * 3 + c] += sprVel[k * 3 + c] * dt; if (sprLife[k] <= 0) sprPos[k * 3 + 1] = -99; }
       sprGeo.attributes.position.needsUpdate = true;
     } else spray.visible = false;
   }
