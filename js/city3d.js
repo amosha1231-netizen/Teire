@@ -188,7 +188,6 @@ export async function start(root, api) {
     return mkTex(c, true); })();
   // צל רך במגע: פס כהה בבסיס הקירות ומתחת למכוניות (נראה טוב גם בלי צללים אמיתיים)
   const aoT = (() => { const c = document.createElement("canvas"); c.width = 4; c.height = 64; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, "rgba(0,0,0,.55)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 4, 64); const t = new THREE.CanvasTexture(c); return t; })();
-  const blobT = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, "rgba(0,0,0,.75)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   prog(.3);
 
   // ---------- materials ----------
@@ -215,7 +214,6 @@ export async function start(root, api) {
   const mGold = new THREE.MeshStandardMaterial({ color: "#d9b44a", metalness: 1, roughness: .25 });
   const mDome = new THREE.MeshStandardMaterial({ color: "#8a949a", metalness: .9, roughness: .3 });
   const mAO = new THREE.MeshBasicMaterial({ map: aoT, transparent: true, depthWrite: false, color: "#000" });
-  const mBlob = new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false });
 
   // בלאי אמיתי: כתמים גדולים שלא חוזרים על עצמם, נזילות מתחת לגגות, אבק למטה, חלק מהחלונות מוארים, ואספלט עם אזורים חלקים
   function weather(m, kind) {
@@ -429,7 +427,7 @@ export async function start(root, api) {
   const [hi, lo] = await Promise.all([loader.loadAsync(base + "assets/city3d/car.glb"), loader.loadAsync(base + "assets/city3d/car-lo.glb")]);
   if (!alive) return { stop() {} };
   prog(.85);
-  function prepCar(src, paint, shadow) { const g = dressCar(src.scene.clone(true), paint, shadow, mBlob); S.add(g); return g; }
+  function prepCar(src, paint, shadow) { const g = dressCar(src.scene.clone(true), paint, shadow); S.add(g); return g; }
   const hero = prepCar(hi, "#0b1f4a", true);
   const PAINTS = ["#c9c9c9", "#7a1010", "#f2f2f2", "#1a1a1a", "#d8b13a", "#2c4a7a", "#ebebeb", "#4a5a3a"];
   const parked = [];

@@ -259,8 +259,7 @@ export async function start(root, api) {
   const gl = await loader.loadAsync(base + "assets/city3d/car.glb");
   if (!alive) return { stop() {} };
   prog(.8);
-  const blobT = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, "rgba(0,0,0,.85)"); g.addColorStop(.6, "rgba(0,0,0,.55)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-  const hero = dressCar(gl.scene, api.paint || "#d61f26", true, new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false }));
+  const hero = dressCar(gl.scene, api.paint || "#d61f26", true);
   S.add(hero);
   // אורות בלמים זוהרים מאחור
   const tail = new THREE.Mesh(new THREE.BoxGeometry(1.5, .12, .05), new THREE.MeshBasicMaterial({ color: new THREE.Color("#ff2a2a").multiplyScalar(2), toneMapped: false }));

@@ -356,11 +356,28 @@ void main() {
 }
 
 // ---------- מכונית: ממורכזת בדיוק מעל הצל שלה, עומדת על הכביש, עם צבע מבריק ----------
-export function dressCar(src, paint, shadow, blobMat) {
+// החלק התחתון של הפח שחור (ספי פלסטיק ודיפיוזר), כדי שהמכונית תיראה יושבת על הכביש
+const low = m => { m.onBeforeCompile = sh => {
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vCY;").replace("#include <project_vertex>", "#include <project_vertex>\nvCY = (modelMatrix * vec4(transformed, 1.)).y;");
+  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vCY;").replace("#include <color_fragment>", "#include <color_fragment>\nfloat sill = smoothstep(.42, .39, vCY); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012), sill);")
+    .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .8, sill);").replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor *= 1. - sill;")
+    .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.clearcoat *= 1. - sill;"); }; return m; };
+// צל מגע: כהה מתחת למכונית וסביב הגלגלים, ונמוג החוצה
+let contactT = null;
+function contactTex() {
+  if (contactT) return contactT; const c = document.createElement("canvas"); c.width = 128; c.height = 224; const x = c.getContext("2d");
+  if ("filter" in x) { x.filter = "blur(9px)"; x.fillStyle = "rgba(0,0,0,.92)"; x.fillRect(24, 26, 80, 172); x.filter = "blur(4px)"; x.fillStyle = "#000"; for (const a of [22, 92]) for (const b of [42, 150]) x.fillRect(a, b, 14, 30); }
+  else { x.fillStyle = "rgba(0,0,0,.09)"; for (let k = 0; k < 24; k++) x.fillRect(6 + k, 8 + k, 116 - 2 * k, 208 - 2 * k); }   // ספארי: בלי filter, מטשטשים בשכבות
+  return contactT = new THREE.CanvasTexture(c);
+}
+export function dressCar(src, paint, shadow) {
+  const blobMat = new THREE.MeshBasicMaterial({ map: contactTex(), transparent: true, depthWrite: false });
   const g = new THREE.Group(), body = new THREE.Group(), c = src;
   c.traverse(o => { if (!o.isMesh) return; o.castShadow = shadow; o.receiveShadow = false; const n = o.material.name || "";
-    if (/Paint|Panel/.test(n)) o.material = new THREE.MeshPhysicalMaterial({ color: paint, metalness: .55, roughness: .3, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .95 });
+    if (/Paint|Panel/.test(n)) o.material = low(new THREE.MeshPhysicalMaterial({ color: paint, metalness: .55, roughness: .3, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .95 }));
     else if (/Glass/.test(n)) { o.material = o.material.clone(); o.material.color.set("#0e1318"); o.material.transparent = false; o.material.metalness = .9; o.material.roughness = .05; }
+    else if (/^Tire/.test(n)) o.material = new THREE.MeshStandardMaterial({ color: "#0b0b0c", roughness: .92 });   // צמיג שחור
+    else if (/^Rim/.test(n)) o.material = new THREE.MeshStandardMaterial({ color: "#4a4d52", metalness: .9, roughness: .35 });
     else if (!n) o.material = new THREE.MeshStandardMaterial({ color: "#0c0d0f", roughness: .7 });   // גומי מסביב לשמשות
     else if (/Mirror/.test(n)) o.material = new THREE.MeshStandardMaterial({ color: "#15181c", metalness: .9, roughness: .15 });
     else o.material = o.material.clone(); });
@@ -369,7 +386,7 @@ export function dressCar(src, paint, shadow, blobMat) {
   c.scale.setScalar(4.6 / Math.max(sz.x, sz.z)); if (sz.x > sz.z) c.rotation.y = Math.PI / 2;
   const b2 = new THREE.Box3().setFromObject(c, true), m = b2.getCenter(V()); c.position.sub(new THREE.Vector3(m.x, b2.min.y, m.z));
   body.add(c); g.add(body);
-  const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.6).rotateX(-Math.PI / 2), blobMat); blob.position.y = .045; blob.renderOrder = 1; g.add(blob);
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 6.1).rotateX(-Math.PI / 2), blobMat); blob.position.y = .045; blob.renderOrder = 1; g.add(blob);
   g.userData.size = b2.getSize(V());
   return g;   // children[0] = הגוף (אפשר להטות אותו), children[1] = הצל הרך
 }
