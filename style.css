@@ -1234,9 +1234,11 @@ body.w3-on .topbar > * { pointer-events: auto; }
 .w3-btns { right: calc(18px + env(safe-area-inset-right)); bottom: calc(80px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
 .w3-b { width: 60px; height: 60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.42); background: rgba(12,16,26,.5); color: #fff; padding: 0; display: grid; place-items: center; cursor: pointer; }
 .w3-b svg { width: 29px; height: 29px; }
+.w3-sky { position: absolute; z-index: 5; width: 46px; height: 46px; left: calc(16px + env(safe-area-inset-left)); top: calc(204px + env(safe-area-inset-top)); }
+.w3-sky svg { width: 23px; height: 23px; }
 .w3-b:active { background: #ffc93c; color: #221800; }
 .w3-credit { right: 10px; bottom: calc(5px + env(safe-area-inset-bottom)); font-size: .625rem; color: rgba(255,255,255,.7); direction: rtl; pointer-events: none; }
-@media (hover: hover) and (pointer: fine) { .w3-stick { display: none; } .w3-mini { width: 168px; height: 168px; top: auto; bottom: 34px; left: 22px; } .w3-btns { bottom: 34px; } }
+@media (hover: hover) and (pointer: fine) { .w3-stick { display: none; } .w3-mini { width: 168px; height: 168px; top: auto; bottom: 34px; left: 22px; } .w3-sky { top: 66px; left: 22px; } .w3-btns { bottom: 34px; } }
 .city.w3.bigmap > .world { display: block; z-index: 10; }
 .city.w3.bigmap .food { pointer-events: none; }
 .city.w3.bigmap { cursor: grab; }
