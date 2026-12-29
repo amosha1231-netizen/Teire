@@ -1346,10 +1346,6 @@ window.TEIRE_LANG = {
   "🏁 יוצאים למרוץ!": "🏁 Start the race!",
   "דלג על האימון ▸": "Skip practice ▸",
   "מצב חסכוני": "Battery saver",
-  "פועל: בלי תנועה קישוטית במפה": "On: no decorative motion on the map",
-  "כבוי: כל האנימציות פועלות": "Off: all animations run",
-  "אוטומטי (פועל, הטלפון התקשה)": "Auto (on, the phone was struggling)",
-  "אוטומטי (כבוי כרגע)": "Auto (off for now)",
   // היכל סדר הברכות
   "סדר הברכות · סדר השולחן": "Blessing Order · Set the Table",
   "סדר הברכות · המקרר": "Blessing Order · The Fridge",
@@ -1600,4 +1596,8 @@ window.TEIRE_LANG = {
   "מעבר ללילה גשום": "Switch to rainy night",
   "לילה גשום 🌧️": "Rainy night 🌧️",
   "בוקר טוב ☀️": "Good morning ☀️",
+  "פועל: הכי מהיר": "On: fastest",
+  "כבוי: גרפיקה מלאה, למכשיר חזק": "Off: full graphics, for a strong device",
+  "אוטומטי: מתאים את עצמו למכשיר": "Auto: adapts to your device",
+  "התלת מימד כבד מדי למכשיר הזה, עברנו למפה מלמעלה": "3D is too heavy for this device, switched to the top-down map",
 };

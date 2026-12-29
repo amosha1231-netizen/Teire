@@ -4,10 +4,10 @@ import * as THREE from "../../vendor/three/three.module.min.js";
 import { level, lamps, time } from "./real.js";
 import { tex } from "./build.js";
 
-const KEY = "teire.w3.night";
+const KEY = "teire.w3.night"; // לביקור הזה בלבד: תמיד מתחילים ביום, כי הלילה כבד יותר
 export const isNight = () => level.n === 1;
-export function readNight() { let v = "0"; try { v = localStorage.getItem(KEY) || "0"; } catch { /* מצב פרטי */ } level.n = v === "1" ? 1 : 0; }
-export function saveNight(on) { level.n = on ? 1 : 0; try { localStorage.setItem(KEY, on ? "1" : "0"); } catch { /* מצב פרטי */ } }
+export function readNight() { let v = "0"; try { v = sessionStorage.getItem(KEY) || "0"; } catch { /* מצב פרטי */ } level.n = v === "1" ? 1 : 0; }
+export function saveNight(on) { level.n = on ? 1 : 0; try { sessionStorage.setItem(KEY, on ? "1" : "0"); } catch { /* מצב פרטי */ } }
 
 // שלטי ניאון רק במקומות של משחק ושוק. לא ליד מקומות קדושים
 const NEON = { shuk: "#ff4f8b", race: "#29d3ff", swipe: "#ffb52e", piano: "#c26bff", kdima: "#5dff9b", debate: "#ff7a3c", duel: "#29d3ff", "crown-heights": "#ff4f8b", sea: "#29d3ff", olama: "#5dff9b", library: "#ffb52e" };

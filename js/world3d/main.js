@@ -20,11 +20,14 @@ import { K, landMap, townMap } from "./maps.js";
 const { PI, hypot, min, max, abs, sin, cos, exp, floor, round } = Math;
 const tick = () => new Promise(r => setTimeout(r, 0));
 const wrapA = a => ((a + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI;
-const DEBUG = /w3debug/.test(location.search);
+const DEBUG = /w3debug/.test(location.search), TUNE = !DEBUG || /w3tune/.test(location.search); // w3tune: בדיקות עם התאמת איכות
 let R = null;                 // הרנדרר: אחד לכל זמן המשחק
 const worlds = new Map();     // עולמות שכבר נבנו
 let noAO = false;             // מחשב שמתקשה: קודם מוותרים על ההצללה בפינות
-let quality = -1;             // 0 חסכוני, 1 רגיל, 2 מלא
+let quality = -1;             // 0 חסכוני, 1 רגיל, 2 מלא (רק מי שביקש בתפריט, במחשב)
+let res = 1;                  // כמה מהרזולוציה מציירים. יורד לפני שמוותרים על שלוש ממד
+const PERF = () => window.TeirePerf || {}, AUTO = () => (PERF().mode || "auto") === "auto";
+const SLOW = 36, AWFUL = 60, FLAT = 200; // אלפיות שנייה לתמונה: מורידים מדרגה, מורידים הרבה, ועוברים למפה מלמעלה
 
 // ---------- רנדרר, שמיים ואור ----------
 const SUN = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(56), THREE.MathUtils.degToRad(38));
@@ -53,7 +56,10 @@ function renderer() {
   if (R) return R;
   const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: DEBUG });
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.04; r.shadowMap.type = THREE.PCFSoftShadowMap; r.domElement.className = "w3-canvas";
-  if (quality < 0) quality = window.TeirePerf && TeirePerf.lite ? 0 : innerWidth < 760 || matchMedia("(pointer: coarse)").matches ? 1 : 2;
+  if (quality < 0) {
+    // מתחילים קל. גרפיקה מלאה (השתקפויות, קרני אור, הצללה בפינות) רק למי שכיבה את המצב החסכוני. מכשיר שכבר התקשה מתחיל מהמדרגה שהתאימה לו
+    const g = AUTO() && PERF().gpu; quality = PERF().lite || g && g.q === 0 ? 0 : PERF().mode === "off" && innerWidth >= 760 && !matchMedia("(pointer: coarse)").matches ? 2 : 1; if (g) res = g.res;
+  }
   level.v = quality; initLamps([3, 5, 8][quality]); readNight();
   const M = materials(quality), mat = new THREE.ShaderMaterial({ ...SKY, side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, n: { value: M.noise }, t: { value: 0 }, ph: { value: null }, pk: { value: 0 }, nt: { value: 0 } } });
   const geo = new THREE.SphereGeometry(900, 32, 20), es = new THREE.Scene(), floorM = new THREE.Mesh(new THREE.CircleGeometry(800, 20).rotateX(-PI / 2).translate(0, -30, 0), new THREE.MeshBasicMaterial({ color: "#7d7358" }));
@@ -319,10 +325,25 @@ export async function open(o) {
   const cam = new THREE.PerspectiveCamera(56, 1, .15, 1500), M = materials(quality);
 
   // ---------- איכות ----------
-  const dpr = () => min(window.devicePixelRatio || 1, [1, 1.6, 1.75][quality]);
+  // תקרה גם למספר הפיקסלים, כי מסך מחשב גדול יקר פי כמה מטלפון
+  const dpr = () => min(window.devicePixelRatio || 1, [1, 1.4, 1.75][quality], Math.sqrt([.8e6, 1.3e6, 2.6e6][quality] / max(1, (root.clientWidth || innerWidth) * (root.clientHeight || innerHeight)))) * res;
+  // מורידים מדרגה אחת, או ישר לחסכוני כשממש איטי. מחזיר false כשאין לאן לרדת
+  function lower(ms) {
+    if (quality > 0 && ms > AWFUL) toQuality(0);
+    else if (quality > 1 && !noAO) { noAO = true; setup(); }
+    else if (quality > 1) toQuality(1);
+    else if (quality && res > .8) { res = .75; setup(); }
+    else if (quality) { res = 1; toQuality(0); }
+    else if (res > .5) { res = ms > AWFUL ? .5 : res - .25; setup(); }
+    else return false;
+    if (AUTO() && PERF().saveGpu) PERF().saveGpu({ q: min(quality, 1), res }); return true;
+  }
+  const fresh = () => S.traverse(q => { if (q.material) [].concat(q.material).forEach(m => { m.needsUpdate = true; }); });
+  function toQuality(v) { quality = level.v = W.lv = v; fresh(); if (W.grass) W.grass.im.visible = v > 0; setup(); npcs.splice(v * 4).forEach(n => { dyn.remove(n.p.group); n.p.dispose(); }); }
+  if (W.lv !== undefined && W.lv !== quality) { fresh(); if (W.grass) W.grass.im.visible = quality > 0; } W.lv = quality;
   let lightOn = false;
   function setup() {
-    r.setPixelRatio(DEBUG ? window.devicePixelRatio : dpr()); r.shadowMap.enabled = quality > 0; W.sun.castShadow = quality > 0;
+    r.setPixelRatio(!TUNE ? window.devicePixelRatio : dpr()); r.shadowMap.enabled = quality > 0; W.sun.castShadow = quality > 0;
     if (R.comp) { R.comp.dispose(); R.comp = null; } const w = root.clientWidth || innerWidth, hh = root.clientHeight || innerHeight; r.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix();
     if (quality > 1) { const rt = new THREE.WebGLRenderTarget(w, hh, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(w, hh, THREE.UnsignedIntType) }), c = R.comp = new EffectComposer(r, rt); c.setPixelRatio(r.getPixelRatio()); c.setSize(w, hh); c.addPass(new RenderPass(S, cam)); if (!noAO) c.addPass(R.cine = new AOPass(cam, SUN)); c.addPass(R.bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, hh / 2), .18, .5, .95)); c.addPass(new OutputPass()); c.addPass(new ShaderPass(GRADE)); }
     if (lightOn) daylight();
@@ -451,10 +472,10 @@ export async function open(o) {
     S.traverse(q => { if (!q.material) return; for (const m of [].concat(q.material)) { if (m.userData.day === undefined) m.userData.day = m.emissiveIntensity || 0; if (m.userData.day > 0 && m.emissive && m.emissive.getHex()) m.emissiveIntensity = m.userData.day * (n ? (m === M.lamp ? .75 : 1.5) : 1); if (m.userData.real && m.userData.lit !== n) { m.userData.lit = n; m.needsUpdate = true; } } });
     skyBtn.innerHTML = icon(n ? "sun" : "moon"); skyBtn.setAttribute("aria-label", T(n ? "מעבר ליום" : "מעבר ללילה גשום"));
   }
-  on(skyBtn, "click", () => { saveNight(!isNight()); daylight(); warm = 2; o.toast(isNight() ? "לילה גשום 🌧️" : "בוקר טוב ☀️"); });
+  on(skyBtn, "click", () => { saveNight(!isNight()); daylight(); warm = 1; o.toast(isNight() ? "לילה גשום 🌧️" : "בוקר טוב ☀️"); });
 
   // ---------- לולאה ----------
-  let last = performance.now(), T0 = 0, hud = 1, sent = 0, fT = 0, fN = 0, warm = 2, npcI = 0;
+  let last = performance.now(), T0 = 0, hud = 1, sent = 0, warm = 1, npcI = 0;
   function world(dt) {
     T0 += dt; me.group.position.set(P.x, P.y, P.z); me.group.rotation.y = P.yaw; animate(me, dt, P.riding ? 0 : P.v, { air: P.air, tired: o.tired(), sit: P.riding });
     if (ride && P.riding) { const q = ride.group; q.position.set(P.x, P.y + .02, P.z); q.rotation.set(0, P.yaw, 0, "YXZ"); const f = 1.6, a = W.height(P.x + sin(P.yaw) * f, P.z + cos(P.yaw) * f), b = W.height(P.x - sin(P.yaw) * f, P.z - cos(P.yaw) * f); q.rotation.order = "YXZ"; q.rotation.x = -Math.atan2(a - b, 2 * f); q.rotation.z = -max(-.05, min(.05, P.turn * .05)); q.position.y = max(P.y, (a + b) / 2); ride.step(dt, P.v); const s = ride.seat; me.group.position.set(P.x + sin(P.yaw) * s[2], q.position.y + s[1], P.z + cos(P.yaw) * s[2]); }
@@ -482,14 +503,34 @@ export async function open(o) {
     const rainy = isNight() && R.comp && !noAO; if (rainy) { const y = max(.05, W.height(P.x, P.z)); mirror(r, S, cam, W.water, { sky: W.skyM, grass: W.grass, ground: W.ground, tags: [...marks.map(m => m.lb), ...[...peers.values()].map(e => e.lb), rain] }, y); lamps.mir.value = MIR.tex.value; lamps.mm.value.copy(MIR.m.value); } lamps.on.value = rainy ? 1 : 0;
     const wet = !rainy && R.comp && !noAO && W.water && W.water.visible && W.landAt(P.x, P.z) < 230; if (wet) mirror(r, S, cam, W.water, { sky: W.skyM, grass: W.grass, ground: W.ground, tags: [...marks.map(m => m.lb), ...[...peers.values()].map(e => e.lb), rain] }); MIR.on.value = wet || rainy && W.water ? 1 : 0;
     if (R.comp) R.comp.render(); else r.render(S, cam); };
+  // השחקן מתקדם לפי הזמן שעבר באמת, בצעדים קטנים: גם במכשיר איטי הוא הולך באותה מהירות
+  let gaps = [], gt = 0, flat = 0;
+  function advance(dt) { for (let t = dt; t > 0; t -= .05) step(min(.05, t)); camera(dt); world(dt); }
   function frame(now) {
-    if (!alive) return; raf = requestAnimationFrame(frame); let dt = min(.05, (now - last) / 1000); last = now; if (document.hidden || dt <= 0) return; if (root.classList.contains("w3-paused")) return;
-    step(dt); camera(dt); world(dt); draw(); hud += dt; if (hud > .12) { hud = 0; hudTick(); }
+    if (!alive) return; raf = requestAnimationFrame(frame); const ms = now - last, dt = min(.35, ms / 1000); last = now; if (document.hidden || dt <= 0) return; if (root.classList.contains("w3-paused")) return;
+    advance(dt); draw(); hud += dt; if (hud > .12) { hud = 0; hudTick(); }
     if (P.v > .3 && now - sent > 400) { sent = now; o.onMove(pxPos()); save.dirty = true; } else if (P.v < .1 && save.dirty) { save.dirty = false; save(); o.onMove(pxPos()); }
-    if (warm > 0) { warm -= dt; return; } fT += dt; fN++; if (fT > 3) { const fps = fN / fT; fT = fN = 0; if (fps < 33 && quality > 1 && !noAO && !DEBUG) { noAO = true; setup(); warm = 2; } else if (fps < 33 && quality > 0 && !DEBUG) { quality--; level.v = quality; S.traverse(q => { if (q.material) [].concat(q.material).forEach(m => { m.needsUpdate = true; }); }); setup(); if (W.grass) W.grass.im.visible = quality > 0; daylight(); npcs.splice(quality * 4).forEach(n => { dyn.remove(n.p.group); n.p.dispose(); }); warm = 2; } }
+    if (warm > 0) { warm -= ms / 1000; return; } if (ms > 2000) return; // חזרו מאפליקציה אחרת
+    // מודדים זמן אמיתי. החציון לא מתרגש מתמונה איטית אחת, ו-30 תמונות בשנייה (חיסכון בסוללה) נחשב תקין
+    gaps.push(ms); gt += ms; if (gt < 1500 || gaps.length < 5) return; const m = gaps.sort((a, b) => a - b)[gaps.length >> 1]; gaps = []; gt = 0;
+    if (m <= SLOW) flat = 0; else if (lower(m)) warm = .8; else if (m > FLAT && ++flat > 2) giveUp();
+  }
+  // גם בגרסה הכי קלה זה לא זז: עדיף מפה מלמעלה שעובדת
+  const giveUp = () => { if (!o.onTooSlow) return false; if (AUTO() && PERF().saveGpu) PERF().saveGpu({ q: 0, res: .5, flat: true }); o.onTooSlow(); return true; };
+  // לפני שמסך הטעינה יורד: מציירים כמה תמונות, מודדים, ומתאימים את האיכות למכשיר
+  async function tune() {
+    const gl = r.getContext(), px = new Uint8Array(4), shot = () => { const t = performance.now(); draw(); r.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
+    const until = performance.now() + 6000;
+    for (let k = 0; k < 7; k++) { shot(); await tick(); if (!alive) return; let ms = shot(); if (ms > SLOW) ms = min(ms, shot()); if (ms < 24) return; if (!lower(ms)) { for (let i = 0; i < 3 && ms > FLAT; i++) { await tick(); if (!alive) return; ms = min(ms, shot()); } return ms > FLAT ? giveUp() : false; } if (performance.now() > until) return; await tick(); if (!alive) return; }
   }
   cleanup = () => { save(); S.remove(dyn); [me, ...npcs.map(n => n.p), ...[...peers.values()].map(e => e.p)].forEach(p => p.dispose()); if (ride) ride.dispose(); dyn.traverse(q => { if (q.isSprite && q.material.map !== _dot) q.material.map.dispose(); }); if (R.comp) { R.comp.dispose(); R.comp = null; } };
-  daylight(); lightOn = true; prog(1); step(.001); camera(.016); world(.016); draw(); hudTick(); $(".w3-hud").hidden = false; const ld = $(".w3-load"); ld.classList.add("out"); setTimeout(() => ld.remove(), 500);
+  daylight(); lightOn = true; prog(.96); step(.001); camera(.016); world(.016);
+  if (TUNE) {
+    // מכינים את כל השיידרים מראש, כדי שלא ייתקע באמצע ההליכה
+    if (!R.comp && r.compileAsync) { await Promise.race([r.compileAsync(S, cam).catch(() => {}), new Promise(q => setTimeout(q, 5000))]); if (!alive) return; }
+    if (await tune() || !alive) return;
+  }
+  prog(1); draw(); hudTick(); $(".w3-hud").hidden = false; const ld = $(".w3-load"); ld.classList.add("out"); setTimeout(() => ld.remove(), 500);
   last = performance.now(); if (!DEBUG) raf = requestAnimationFrame(frame);
   // תצלום אוויר של העולם כולו, לרקע של המפה הגדולה. נצלם פעם אחת ונשמר
   function aerial() {
@@ -502,7 +543,7 @@ export async function open(o) {
     [sh.left, sh.right, sh.top, sh.bottom, sh.near, sh.far] = keep; sh.updateProjectionMatrix(); [S.fog.near, S.fog.far] = f; dyn.visible = W.skyM.visible = true; if (W.grass) W.grass.im.visible = quality > 0; world(0); setup(); draw(); return W.aerial = c;
   }
   Object.assign(api, { goTo, aerial, teleport, setTarget, reloadFoods: loadFoods, pos: pxPos, pause(v) { root.classList.toggle("w3-paused", v); last = performance.now(); if (v) for (const k in keys) keys[k] = 0; }, ready: true });
-  if (DEBUG) window.__w3 = { P, V, W, api, cam, dyn, draw, world, setRide, async force(id) { if (ride) dyn.remove(ride.group); ride = null; o.rideId = id; await setRide(true); }, marks, keys, stick, npcs, run(sec, dt = .033) { for (let t = 0; t < sec; t += dt) { step(dt); camera(dt); world(dt); } hudTick(); draw(); }, night(v) { saveNight(v); daylight(); }, snap() { camSnap = true; camera(.016); world(.016); hudTick(); draw(); }, info: () => ({ calls: r.info.render.calls, tris: r.info.render.triangles, tex: r.info.memory.textures, geo: r.info.memory.geometries, q: quality }), start() { last = performance.now(); raf = requestAnimationFrame(frame); } };
+  if (DEBUG) window.__w3 = { P, V, W, api, cam, dyn, draw, world, setRide, async force(id) { if (ride) dyn.remove(ride.group); ride = null; o.rideId = id; await setRide(true); }, marks, keys, stick, npcs, run(sec, dt = .033) { for (let t = 0; t < sec; t += dt) { step(dt); camera(dt); world(dt); } hudTick(); draw(); }, night(v) { saveNight(v); daylight(); }, snap() { camSnap = true; camera(.016); world(.016); hudTick(); draw(); }, frame, advance, info: () => ({ res, w: r.domElement.width, h: r.domElement.height,  calls: r.info.render.calls, tris: r.info.render.triangles, tex: r.info.memory.textures, geo: r.info.memory.geometries, q: quality }), start() { last = performance.now(); raf = requestAnimationFrame(frame); } };
   if (o.onReady) o.onReady(api);
   return api;
 }

@@ -792,12 +792,13 @@
   }
 
   // מצב חסכוני (js/perf.js): אוטומטי לפי מהירות הטלפון, תמיד פועל, או כבוי
+  let liteT = 0;
   function liteLabel() {
     const P = window.TeirePerf;
     if (!P) return "";
-    if (P.mode === "on") return "פועל: בלי תנועה קישוטית במפה";
-    if (P.mode === "off") return "כבוי: כל האנימציות פועלות";
-    return P.lite ? "אוטומטי (פועל, הטלפון התקשה)" : "אוטומטי (כבוי כרגע)";
+    if (P.mode === "on") return "פועל: הכי מהיר";
+    if (P.mode === "off") return "כבוי: גרפיקה מלאה, למכשיר חזק";
+    return "אוטומטי: מתאים את עצמו למכשיר";
   }
 
   // ---------- התפריט (☰ בסרגל העליון) ----------
@@ -827,7 +828,7 @@
     items.splice(2, 0, ["#/me", "👕", "הדמות והחנות", "בגדים, כובעים ופריטים"], ["#/rides", "🐎", "האורווה והמוסך", rideNow() ? rideNow().name : ""]);
     items.push(["#/suggest", "✍️", "הציעו שאלה", ""]);
     if (!document.documentElement.classList.contains("in-app") && !document.body.classList.contains("in-app")) items.push(["#/admin", "🔑", "ניהול", ""]);
-    if (has3D()) items.push(["view", "🎥", "תצוגת המפה", wants3D() ? "מאחורי השחקן (תלת מימד)" : "מלמעלה"]);
+    if (has3D()) items.push(["view", "🎥", "תצוגת המפה", use3D() ? "מאחורי השחקן (תלת מימד)" : "מלמעלה"]);
     if (window.TeirePerf) items.push(["lite", "🔋", "מצב חסכוני", liteLabel()]);
     const wrap = document.createElement("div");
     wrap.className = "menu-wrap";
@@ -856,7 +857,8 @@
       closeMenu();
       if (a.dataset.view) {
         ev.preventDefault();
-        try { localStorage.setItem(VIEW_KEY, wants3D() ? "2d" : "3d"); } catch (e) { /* ignore */ }
+        try { localStorage.setItem(VIEW_KEY, use3D() ? "2d" : "3d"); } catch (e) { /* ignore */ }
+        if (window.TeirePerf && tooSlow3D()) TeirePerf.saveGpu(null);
         no3D = false; route();
         return;
       }
@@ -864,6 +866,8 @@
         ev.preventDefault();
         TeirePerf.next();
         toast("🔋 " + liteLabel());
+        // העולם התלת ממדי נבנה לפי האיכות, ולכן טוענים מחדש. מחכים רגע, אולי מחליפים שוב
+        if (cityLoop && cityLoop.world3d) { clearTimeout(liteT); liteT = setTimeout(() => location.reload(), 2500); }
         return;
       }
       if (a.dataset.share) {
@@ -1133,7 +1137,8 @@
   let no3D = false;
   const has3D = (() => { let v; return () => { if (v === undefined) { try { const c = document.createElement("canvas").getContext("webgl2"); v = !!c; if (c) { const x = c.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } } catch (e) { v = false; } } return v; }; })();
   const wants3D = () => { try { return localStorage.getItem(VIEW_KEY) !== "2d"; } catch (e) { return true; } };
-  const use3D = () => !no3D && wants3D() && has3D();
+  const tooSlow3D = () => !!(window.TeirePerf && TeirePerf.mode === "auto" && TeirePerf.gpu && TeirePerf.gpu.flat);
+  const use3D = () => !no3D && wants3D() && !tooSlow3D() && has3D();
 
   // המשימה הבאה במסע: המקום הראשון שפתוח ועוד אין בו כוכבים
   function nextStop() {
@@ -1183,8 +1188,9 @@
     city.addEventListener("click", ev => { if (!city.classList.contains("bigmap") || moved > 10) return; const b = ev.target.closest(".bld"); if (b) pickOnMap(b.dataset.b); else if (ev.target.closest("#world")) city.querySelector(".w3-map-card").hidden = true; });
 
     const failed = err => { console.error(err); if (dead) return; if (g) g.stop(); no3D = true; toast("התלת מימד לא נטען, עוברים למפה מלמעלה"); route(); };
+    const onTooSlow = () => { if (dead) return; if (g) g.stop(); no3D = true; toast("התלת מימד כבד מדי למכשיר הזה, עברנו למפה מלמעלה"); route(); };
     import("./world3d/main.js").then(m => dead ? null : m.open({
-      root, key: w3.key, map: w3.map, town: !!w3.town, pos, savePos, handle: api => { g = api; }, toast, openMap,
+      root, key: w3.key, map: w3.map, town: !!w3.town, pos, savePos, handle: api => { g = api; }, toast, openMap, onTooSlow,
       player: { look: player.look, name: player.name },
       tired: () => Food.tired(player), boosted: () => Food.boosted(player), speed: () => Food.speed(player),
       rideId: rideNow() ? rideNow().id : null, rideSpeed: rideSpeed(),

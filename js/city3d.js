@@ -34,9 +34,9 @@ const CB = 650, CT = 1300;                                      // שכבת הע
 const AT = makeAtmos({ sun: new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(73), THREE.MathUtils.degToRad(40)), turb: 3, ray: 1.4, fogA: 900, fogH: 70, fogAll: 6000, low: [1.02, .86, .84], high: [.78, .85, .98], gain: 1.05 });
 
 export async function start(root, api) {
-  const lite0 = !!(window.TeirePerf && TeirePerf.lite);
+  const perf = window.TeirePerf || {}, auto = (perf.mode || "auto") === "auto", lite0 = !!(perf.lite || auto && perf.gpu && perf.gpu.q === 0); // מכשיר שהתקשה בעולם מתחיל קל
   const forced = /[?&]flyq=([012])/.exec(location.search);
-  let quality = forced ? +forced[1] : lite0 ? 0 : matchMedia("(pointer:coarse)").matches ? 1 : 2; // 0 חסכוני, 1 רגיל (צללים), 2 מלא (צללים חדים, השתקפויות ואפקטים)
+  let quality = forced ? +forced[1] : lite0 ? 0 : auto || matchMedia("(pointer:coarse)").matches ? 1 : 2; // 0 חסכוני, 1 רגיל (צללים), 2 מלא (צללים חדים, השתקפויות ואפקטים)
   let alive = true, raf = 0, paused = false;
   const cleanups = [];
   const on = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); cleanups.push(() => el.removeEventListener(ev, fn, o)); };
@@ -494,7 +494,7 @@ export async function start(root, api) {
 
   // ---------- loop ----------
   const fwd = new THREE.Vector3(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
-  let last = performance.now(), fpsT = 0, fpsN = 0, hudT = 0;
+  let last = performance.now(), fpsT = 0, fpsN = 0, realDt = 0, hudT = 0;
   function collide() {
     const R = 1.7;
     for (const b of solids) {
@@ -509,7 +509,7 @@ export async function start(root, api) {
   function frame(now) {
     if (!alive) return;
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    realDt = Math.min(1, (now - last) / 1000); const dt = Math.min(.1, realDt); last = now;
     tick(dt, now);
   }
   function tick(dt, now) {
@@ -551,8 +551,8 @@ export async function start(root, api) {
       drawMap();
     }
     // יורדים רמה אוטומטית אם הטלפון מתקשה
-    fpsT += dt; fpsN++;
-    if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (fps < 32 && quality > 0 && !paused && !window.__c3) { quality--;
+    fpsT += realDt || dt; fpsN++; // זמן אמיתי, כדי שמכשיר איטי ירד מהר
+    if (fpsT > 2) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (fps < 32 && quality > 0 && !paused && !window.__c3) { quality = fps < 14 ? 0 : quality - 1;
       if (quality === 0) { r.shadowMap.enabled = false; S.getObjectByName("dome").visible = true; hero.traverse(o => { o.castShadow = false; }); S.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
       resize(); } }
   }
