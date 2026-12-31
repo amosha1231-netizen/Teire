@@ -79,7 +79,14 @@
     };
   }
 
+  // ---- מה העולם התלת ממדי מדד במכשיר הזה (js/world3d/main.js) ----
+  // q = איכות, res = רזולוציה, flat = גם הכי קל היה איטי, ולכן מפה מלמעלה. אחרי שלושה ימים מודדים מחדש
+  const GPU = "teire.w3.gpu";
+  function gpu() { try { const g = JSON.parse(localStorage.getItem(GPU)); return g && Date.now() - g.t < 3 * 864e5 && g.res >= .5 && g.res <= 1 ? g : null; } catch (e) { return null; } }
+  function saveGpu(g) { try { if (g) localStorage.setItem(GPU, JSON.stringify({ ...g, t: Date.now() })); else localStorage.removeItem(GPU); } catch (e) { /* ignore */ } }
+
   window.TeirePerf = {
+    get gpu() { return gpu(); }, saveGpu,
     get lite() { return lite(); },
     get mode() { return mode; },
     setMode(m) {
@@ -87,6 +94,7 @@
       mode = m;
       try { localStorage.setItem(KEY, m); } catch (e) { /* ignore */ }
       if (m === "auto") probes = 0;
+      saveGpu(null);
       apply();
     },
     // לסבב בתפריט: אוטומטי -> פועל -> כבוי -> אוטומטי

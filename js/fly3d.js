@@ -194,9 +194,9 @@ function buildBridge() {
 }
 
 export async function start(root, api) {
-  const lite0 = !!(window.TeirePerf && TeirePerf.lite);
+  const perf = window.TeirePerf || {}, auto = (perf.mode || "auto") === "auto", lite0 = !!(perf.lite || auto && perf.gpu && perf.gpu.q === 0); // מכשיר שהתקשה בעולם מתחיל קל
   const coarse = matchMedia && matchMedia("(pointer: coarse)").matches;
-  let quality = lite0 ? 0 : coarse ? 1 : 2;
+  let quality = lite0 ? 0 : auto || coarse ? 1 : 2;
   const qs = /flyq=(\d)/.exec(location.search); if (qs) quality = Math.min(2, Number(qs[1]));
   let alive = true, raf = 0, paused = true;
   const cleanups = [];
@@ -622,7 +622,7 @@ export async function start(root, api) {
 
   // ---------- לולאה ----------
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), fwd = new THREE.Vector3(), tmp = new THREE.Vector3(), upv = new THREE.Vector3();
-  let last = performance.now(), fpsT = 0, fpsN = 0, hudT = 0, firstFrame = true, firstW = true;
+  let last = performance.now(), fpsT = 0, fpsN = 0, realDt = 0, hudT = 0, firstFrame = true, firstW = true;
   function step(dt, now) {
     uTime.value = now / 1000;
     if (!paused && !over) {
@@ -711,16 +711,16 @@ export async function start(root, api) {
   function frame(now) {
     if (!alive) return;
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    realDt = Math.min(1, (now - last) / 1000); const dt = Math.min(.1, realDt); last = now;
     step(dt, now); render(dt);
     hudT += dt;
     if (hudT > .12) { hudT = 0;
       hud();
       if (q && !over && !resolved) $("rmdist").textContent = `${Math.max(0, Math.round(gateS - pl.s))} מ׳ לטבעות`;
     }
-    fpsT += dt; fpsN++;
-    if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0;
-      if (fps < 30 && quality > 0 && !paused && !manualQ && !window.__fl) { quality--; buildTerrain(); buildTrees(); uRefl.value = TIERS[quality].refl; resize(); paintBars(); } }
+    fpsT += realDt || dt; fpsN++; // זמן אמיתי, כדי שמכשיר איטי ירד מהר
+    if (fpsT > 2) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0;
+      if (fps < 30 && quality > 0 && !paused && !manualQ && !window.__fl) { quality = fps < 14 ? 0 : quality - 1; buildTerrain(); buildTrees(); uRefl.value = TIERS[quality].refl; resize(); paintBars(); } }
   }
   if (/c3debug/.test(location.search)) window.__fl = { terrH, pathX, chanW, nzL, get trees() { return trees; }, get bridgeZ() { return bridgeZ; }, pl, get q() { return q; }, get gateS() { return gateS; }, set gateS(v) { gateS = v; }, get gateY() { return gateY; }, get lives() { return lives; }, get score() { return score; }, joy, ringX,
     get quality() { return quality; }, dbg, get pipe() { return pipe; }, r, newQuestion, terrH, setBoost(b) { boost = b; }, snap() { firstFrame = true; firstW = true; moveTrees(true); },

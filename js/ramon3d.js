@@ -60,9 +60,9 @@ function heightAt(u, s) {
   return h + (n - .5) * 1.4 * sstep(14, 30, a);
 }
 export async function start(root, api) {
-  const lite0 = !!(window.TeirePerf && TeirePerf.lite);
+  const perf = window.TeirePerf || {}, auto = (perf.mode || "auto") === "auto", lite0 = !!(perf.lite || auto && perf.gpu && perf.gpu.q === 0); // מכשיר שהתקשה בעולם מתחיל קל
   const forced = /[?&]flyq=([012])/.exec(location.search);
-  let quality = forced ? +forced[1] : lite0 ? 0 : matchMedia("(pointer:coarse)").matches ? 1 : 2; // 0 חסכוני, 1 רגיל, 2 מלא
+  let quality = forced ? +forced[1] : lite0 ? 0 : auto || matchMedia("(pointer:coarse)").matches ? 1 : 2; // 0 חסכוני, 1 רגיל, 2 מלא
   let alive = true, raf = 0, paused = true;
   const cleanups = [];
   const on = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); cleanups.push(() => el.removeEventListener(ev, fn, o)); };
@@ -394,12 +394,12 @@ export async function start(root, api) {
 
   // ---------- לולאה ----------
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
-  let last = performance.now(), fpsT = 0, fpsN = 0, hudT = 0;
+  let last = performance.now(), fpsT = 0, fpsN = 0, realDt = 0, hudT = 0;
   const posAt = (s, u, out) => { const x0 = cx(s), d = dcx(s), L = Math.hypot(d, 1); return out.set(x0 - u / L, 0, s + d * u / L); };
   function frame(now) {
     if (!alive) return;
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    realDt = Math.min(1, (now - last) / 1000); const dt = Math.min(.1, realDt); last = now;
     tick(dt, now);
   }
   function tick(dt, now) {
@@ -446,8 +446,8 @@ export async function start(root, api) {
       $("c3spd").textContent = Math.round(car.v * 3.6);
       if (q && !over) $("rmdist").textContent = `${Math.max(0, Math.round(gateS - car.s))} מ׳ לשער`;
     }
-    fpsT += dt; fpsN++;
-    if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (fps < 32 && quality > 0 && !paused && !window.__rm) { quality--;
+    fpsT += realDt || dt; fpsN++; // זמן אמיתי, כדי שמכשיר איטי ירד מהר
+    if (fpsT > 2) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (fps < 32 && quality > 0 && !paused && !window.__rm) { quality = fps < 14 ? 0 : quality - 1;
       if (quality === 0) { r.shadowMap.enabled = false; dust.visible = false; S.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
       resize(); } }
   }

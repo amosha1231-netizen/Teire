@@ -1346,10 +1346,6 @@ window.TEIRE_LANG = {
   "🏁 יוצאים למרוץ!": "🏁 ¡A la carrera!",
   "דלג על האימון ▸": "Saltar la práctica ▸",
   "מצב חסכוני": "Modo ahorro",
-  "פועל: בלי תנועה קישוטית במפה": "Activado: sin movimiento decorativo en el mapa",
-  "כבוי: כל האנימציות פועלות": "Desactivado: todas las animaciones funcionan",
-  "אוטומטי (פועל, הטלפון התקשה)": "Automático (activado, el teléfono iba lento)",
-  "אוטומטי (כבוי כרגע)": "Automático (desactivado por ahora)",
   // היכל סדר הברכות
   "סדר הברכות · סדר השולחן": "Orden de las bendiciones · La mesa",
   "סדר הברכות · המקרר": "Orden de las bendiciones · La nevera",
@@ -1600,4 +1596,8 @@ window.TEIRE_LANG = {
   "מעבר ללילה גשום": "Cambiar a noche lluviosa",
   "לילה גשום 🌧️": "Noche lluviosa 🌧️",
   "בוקר טוב ☀️": "Buenos días ☀️",
+  "פועל: הכי מהיר": "Activado: lo más rápido",
+  "כבוי: גרפיקה מלאה, למכשיר חזק": "Desactivado: gráficos completos, para un dispositivo potente",
+  "אוטומטי: מתאים את עצמו למכשיר": "Automático: se adapta a tu dispositivo",
+  "התלת מימד כבד מדי למכשיר הזה, עברנו למפה מלמעלה": "El 3D es demasiado pesado para este dispositivo, pasamos al mapa desde arriba",
 };
